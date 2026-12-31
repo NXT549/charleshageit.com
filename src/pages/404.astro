@@ -1,52 +1,39 @@
 ---
 // "Out of print": GitHub Pages serves this for any address that doesn't exist.
-import Base from "../layouts/Base.astro";
-import Header from "../components/Header.astro";
-import Footer from "../components/Footer.astro";
+import Page from "../layouts/Page.astro";
 import Pip from "../components/Pip.astro";
-import { SITE } from "../lib/site";
+import Prompt from "../components/Prompt.astro";
+import Screen from "../components/Screen.astro";
+import { CONTENTS, SITE } from "../lib/site";
 ---
 
-<Base title={`Page not found · ${SITE.name}`} description="This page isn't in the workshop. Head back to see the projects." canonical={false}>
-  <Header home="/" />
-  <main class="hero-wrap">
-    <section class="hero container lost">
+<Page title={`Page not found · ${SITE.name}`} description="This page isn't in the workshop. Head back to see the projects." canonical={false} sheet="Page 404">
+  <section class="lost">
+    <div class="container lost__grid">
       <div>
-        <span class="badge badge--wip lost__stamp">Missing</span>
-        <p class="eyebrow">Page 404 · Not found</p>
-        <h1>This page is <span class="bean-word">out of print.</span></h1>
+        <h1 class="headline">This page is <span class="bean-word">out of print.</span></h1>
         <p class="lede">
           Whatever was at this address has wandered off, or was never printed in the first place. Pip's out
           looking for it, but he's easily distracted.
         </p>
-        <nav class="lost__actions" aria-label="Where to next">
-          <a class="btn btn--primary" href="/">Back to the workshop</a>
-          <a class="btn btn--ghost" href="/#projects">See the projects</a>
-        </nav>
+        <div class="actions">
+          <a class="btn btn--primary" href="/">Back to the front page</a>
+          <a class="btn" href="/#projects">See the projects</a>
+        </div>
       </div>
 
-      <div class="hero-art">
-        <div class="terminal">
-          <div class="terminal__bar">
-            <span class="terminal__dots" aria-hidden="true"><i></i><i></i><i></i></span>
-            <span class="terminal__title">you@workshop: ~</span>
-          </div>
-          <div class="terminal__body">
-            <p class="terminal__line"><span class="prompt">you@workshop<span class="prompt__path">:~</span><span class="prompt__sym">$</span></span>cd <span data-missing>that-page</span></p>
-            <p class="terminal__line terminal__out lost__err">cd: no such file or directory: <span data-missing>that-page</span></p>
-            <p class="terminal__line"><span class="prompt">you@workshop<span class="prompt__path">:~</span><span class="prompt__sym">$</span></span>cd ~ <span class="lost__comment"># home is safer</span></p>
-            <p class="terminal__line"><span class="prompt">you@workshop<span class="prompt__path">:~</span><span class="prompt__sym">$</span></span><span class="cursor" aria-hidden="true"></span></p>
-          </div>
-        </div>
-        <span class="burst" aria-hidden="true"><span><b>404</b>not found</span></span>
-      </div>
-    </section>
-    <div class="container runway">
-      <Pip label="Fig. 404 · Pip, searching" hint="he's looking for it" />
+      <Screen title="you@workshop: ~">
+        <p class="terminal__line"><Prompt />cd <span data-missing>that-page</span></p>
+        <p class="terminal__line terminal__out lost__err">cd: no such file or directory: <span data-missing>that-page</span></p>
+        <p class="terminal__line"><Prompt />ls ~ <span class="lost__comment"># what is here</span></p>
+        <p class="terminal__line terminal__out">{Object.values(CONTENTS).map(({ label, href }) => <><a href={href}>{label.toLowerCase()}/</a>{"  "}</>)}</p>
+        <p class="terminal__line"><Prompt /><span class="cursor" aria-hidden="true"></span></p>
+        <Fragment slot="burst"><b>404</b>not found</Fragment>
+      </Screen>
     </div>
-  </main>
-  <Footer sheet="404" />
-</Base>
+    <div class="container"><Pip label="Pip, searching" hint="he's looking for it" /></div>
+  </section>
+</Page>
 
 <script>
   // Show the address they actually asked for.
@@ -57,9 +44,11 @@ import { SITE } from "../lib/site";
 </script>
 
 <style>
-  .lost h1 { font-size: var(--text-page); margin-bottom: var(--space-6); }
-  .lost__stamp { --rot: -6deg; margin-bottom: var(--space-5); }
-  .lost__actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-6); }
+  .lost { overflow-x: clip; }
+  .lost__grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-7) var(--space-8); align-items: center; padding-block: var(--space-7) var(--space-8); }
+  @media (min-width: 980px) { .lost__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); padding-top: var(--space-8); } }
+  .lost :global(.screen) { --disc: min(62%, 350px); }
+  .lost .lede { margin-block: var(--space-5); }
   .lost__err { color: var(--on-ink-alert); }
   .lost__comment { color: var(--on-ink-faint); }
 </style>

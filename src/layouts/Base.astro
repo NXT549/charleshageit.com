@@ -1,23 +1,26 @@
 ---
+// The document around every page: the head (metadata, social cards, structured data, fonts) and the shared
+// styles. src/layouts/Page.astro puts the header and footer in it.
 import "../styles/tokens.css";
 import "../styles/theme.css";
-import "../styles/showcase.css";
-import "../styles/page.css";
 import fraunces from "../fonts/Fraunces-Display.woff2?url";
 import frauncesItalic from "../fonts/Fraunces-DisplayItalic.woff2?url";
-import geistSans from "../fonts/Geist-Variable.woff2?url";
-import geistMono from "../fonts/GeistMono-Variable.woff2?url";
+import geist from "../fonts/Geist-Variable.woff2?url";
 import SPRITES from "../components/pip-sprites.js";
+import { jsonForScript } from "../lib/format";
 import { SITE } from "../lib/site";
+import { token } from "../lib/tokens";
 
-interface Props {
+export interface Props {
   title?: string;
   description?: string;
-  /** Social card image, as a site path or an absolute URL. */
+  /** Social card image, as a site path. */
   image?: string;
   imageAlt?: string;
   /** False for pages that aren't really anywhere, like the 404: no canonical URL or og:url. */
   canonical?: boolean;
+  /** More structured data for this page, as schema.org nodes. */
+  schema?: Record<string, unknown>[];
 }
 
 const {
@@ -26,7 +29,11 @@ const {
   image = "/og.png",
   imageAlt = `${SITE.name}: ${SITE.shortDescription}`,
   canonical: hasCanonical = true,
+  schema = [],
 } = Astro.props;
+
+const url = (path: string) => new URL(path, Astro.site).href;
+const canonical = hasCanonical ? url(Astro.url.pathname) : null;
 
 // Pip's own colours for each flavour, as CSS variables, for the little SVG Pips (src/components/PipIcon.astro).
 // Cherry is their fallback, so it needs no rule.
@@ -35,28 +42,20 @@ const pipPalettes = Object.entries(SPRITES.flavors as Record<string, Record<stri
   .map(([name, colours]) => `:root[data-flavour="${name}"]{${Object.entries(colours).map(([key, hex]) => `--pip-${key}:${hex}`).join(";")}}`)
   .join("");
 
-const canonical = hasCanonical ? new URL(Astro.url.pathname, Astro.site) : null;
-const imageUrl = new URL(image, Astro.site);
-
 const jsonLd = {
   "@context": "https://schema.org",
   "@graph": [
     {
       "@type": "WebSite",
-      "@id": new URL("/#website", Astro.site).href,
-      url: new URL("/", Astro.site).href,
+      "@id": url("/#website"),
+      url: url("/"),
       name: SITE.name,
       description: SITE.description,
       inLanguage: SITE.lang,
-      author: { "@id": new URL("/#me", Astro.site).href },
+      author: { "@id": url("/#me") },
     },
-    {
-      "@type": "Person",
-      "@id": new URL("/#me", Astro.site).href,
-      name: SITE.author,
-      url: new URL("/", Astro.site).href,
-      sameAs: [SITE.githubUrl],
-    },
+    { "@type": "Person", "@id": url("/#me"), name: SITE.author, url: url("/"), sameAs: [SITE.githubUrl] },
+    ...schema,
   ],
 };
 ---
@@ -70,22 +69,20 @@ const jsonLd = {
     <meta name="description" content={description} />
     <meta name="author" content={SITE.author} />
     <meta name="color-scheme" content="light" />
-    {/* --paper in src/styles/tokens.css; a meta tag can't read a CSS variable. */}
-    <meta name="theme-color" content="#f7f0e1" />
-    {/* The site is printed in Pip's flavour (src/scripts/flavour.ts): put the saved one on before anything paints. */}
-    <script is:inline>try{var f=localStorage.getItem("pip-flavour");if(f)document.documentElement.dataset.flavour=f}catch(e){}</script>
+    <meta name="theme-color" content={token("paper")} />
+    {/* Before anything paints: say that scripts run (.js-only in theme.css), and print the page in the flavour Pip was left in (src/scripts/flavour.ts). */}
+    <script is:inline>document.documentElement.classList.add("js");try{var f=localStorage.getItem("pip-flavour");if(f)document.documentElement.dataset.flavour=f}catch(e){}</script>
     {canonical && <link rel="canonical" href={canonical} />}
-    <link rel="icon" href="/img/pip-icon.png" />
-    <link rel="apple-touch-icon" href="/img/pip-icon.png" />
+    <link rel="icon" href="/img/pip-icon.png" type="image/png" sizes="256x256" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="sitemap" href="/sitemap-index.xml" />
-    <meta name="generator" content={Astro.generator} />
 
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content={SITE.name} />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     {canonical && <meta property="og:url" content={canonical} />}
-    <meta property="og:image" content={imageUrl} />
+    <meta property="og:image" content={url(image)} />
     <meta property="og:image:type" content="image/png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
@@ -93,23 +90,15 @@ const jsonLd = {
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content={title} />
     <meta name="twitter:description" content={description} />
-    <meta name="twitter:image" content={imageUrl} />
+    <meta name="twitter:image" content={url(image)} />
     <meta name="twitter:image:alt" content={imageAlt} />
 
-    <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
+    <script type="application/ld+json" is:inline set:html={jsonForScript(jsonLd)} />
 
-    <link rel="preload" href={fraunces} as="font" type="font/woff2" crossorigin />
-    <link rel="preload" href={geistSans} as="font" type="font/woff2" crossorigin />
-    <link rel="preload" href={frauncesItalic} as="font" type="font/woff2" crossorigin />
-    <link rel="preload" href={geistMono} as="font" type="font/woff2" crossorigin />
-    <style set:html={pipPalettes}></style>
-    <slot name="head" />
+    {[fraunces, frauncesItalic, geist].map((font) => <link rel="preload" href={font} as="font" type="font/woff2" crossorigin />)}
+    <style is:inline set:html={pipPalettes}></style>
   </head>
   <body>
     <slot />
-    <script>
-      import "../scripts/fx.js";
-      import "../scripts/showcase.js";
-    </script>
   </body>
 </html>

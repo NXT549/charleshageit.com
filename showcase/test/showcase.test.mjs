@@ -15,7 +15,6 @@ import {
   splitBlurb,
 } from "../detect.mjs";
 import { fetchRaw, fetchShowcase, fetchViaGraphQL, homepageUrl, missingFeatured, normalize, RateLimitError } from "../fetch.mjs";
-import { renderRepoGrid, renderSpotlight } from "../render.mjs";
 
 const fixture = JSON.parse(readFileSync(new URL("./fixtures/graphql.json", import.meta.url), "utf8"));
 const config = JSON.parse(readFileSync(new URL("../config.json", import.meta.url), "utf8"));
@@ -222,7 +221,7 @@ test("projects carry what the pages print", async () => {
   const data = await graphqlData({ ...config, repos: {} });
   const slots = project(data, "hamster-slots");
   assert.equal(slots.title, "Hamster Slots");
-  assert.deepEqual(slots.language, { name: "TypeScript", slug: "typescript", color: "#3178c6" });
+  assert.deepEqual(slots.language, { name: "TypeScript", slug: "typescript" });
   assert.deepEqual(slots.frameworks, [{ slug: "vite", label: "Vite" }]);
   assert.deepEqual(slots.topics, ["game", "pixel-art", "idle-game"]); // "featured" is ours, not a topic
   assert.equal(slots.languages[0].share, 90);
@@ -357,29 +356,4 @@ test("a hiccup is retried, and an outage is reported", async () => {
   };
   assert.equal((await fetchShowcase(config, { fetchImpl: flaky })).repos.length, 3);
   await assert.rejects(fetchShowcase(config, { fetchImpl: async () => json({}, 503) }), /-> 503/);
-});
-
-// ---------------------------------------------------------------- rendering
-
-test("rendering escapes GitHub text", async () => {
-  const html = renderRepoGrid(await graphqlData());
-  assert.ok(!html.includes("<script>alert(1)</script>"));
-  assert.ok(html.includes("&lt;script&gt;alert(1)&lt;/script&gt;"));
-  assert.ok(!/href="javascript:/i.test(html));
-  assert.ok(html.includes("Handle &quot;rain&quot; &amp; &lt;hail&gt;"));
-});
-
-test("project cards expose data attributes for filtering", async () => {
-  const html = renderRepoGrid(await graphqlData());
-  assert.equal((html.match(/<article class="repo-card /g) || []).length, 3);
-  assert.match(html, /data-repo="hamster-slots" data-language="typescript" data-frameworks="vite" data-topics="game pixel-art idle-game"/);
-  assert.match(html, /<a class="repo-card__link" href="\/projects\/hamster-slots\/">hamster-slots<\/a>/);
-});
-
-test("the plates are numbered in catalogue order, with downloads and a demo", async () => {
-  const html = renderSpotlight(await graphqlData());
-  assert.ok(html.indexOf('id="project-hamster-slots"') < html.indexOf('id="project-pip"'));
-  assert.match(html, /data-embed="https:\/\/nxt549\.github\.io\/hamster-slots\/"/);
-  assert.match(html, /href="https:\/\/github\.com\/NXT549\/pip\/releases\/download\/v1\.2\.0\/Pip-Setup-1\.2\.0\.exe"[^>]*>.*Windows/);
-  assert.match(html, /id="project-pip"[\s\S]*?<span class="spotlight__no" aria-hidden="true">02<\/span>/);
 });

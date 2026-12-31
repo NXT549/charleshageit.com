@@ -1,6 +1,8 @@
 // The sketchbook's motion and buttons. Each piece is plain text without this script, so nothing breaks
-// if it doesn't run, and nothing moves for anyone who asks for reduced motion.
+// if it doesn't run, and nothing moves for anyone who asks for reduced motion: they see each piece's last
+// frame, which is the finished picture (src/components/AsciiFigure.astro).
 import { figlet } from "../../showcase/ascii.mjs";
+import { copyButton } from "./copy";
 
 interface Font {
   height: number;
@@ -11,29 +13,39 @@ const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 // Frames: a stage holds one <pre class="ascii-frame"> per frame, stacked in one grid cell so the box
 // never changes size. The frames step only while the stage is on screen, so a page of pictures costs
-// nothing when nobody is looking at it.
+// nothing when nobody is looking at it. The button on the window's title bar stops and starts them.
 function animate(stage: HTMLElement) {
   const frames = [...stage.querySelectorAll<HTMLElement>(".ascii-frame")];
-  if (frames.length < 2 || reduced) return;
+  const button = stage.closest(".ascii-figure")?.querySelector<HTMLButtonElement>("[data-pause]");
+  if (frames.length < 2 || reduced) {
+    if (button) button.hidden = true;
+    return;
+  }
   const interval = Number(stage.dataset.interval) || 420;
   let at = 0;
+  let visible = false;
+  let paused = false;
   let timer: number | undefined;
   const show = (n: number) => {
     at = n;
     frames.forEach((frame, k) => frame.classList.toggle("is-on", k === n));
   };
+  const update = () => {
+    clearInterval(timer);
+    if (visible && !paused) timer = window.setInterval(() => show((at + 1) % frames.length), interval);
+  };
   stage.classList.add("is-live");
   show(0);
   new IntersectionObserver((entries) => {
     // Batched entries arrive oldest first, and only the latest says where the stage is now.
-    const visible = entries[entries.length - 1].isIntersecting;
-    if (visible && timer === undefined) {
-      timer = window.setInterval(() => show((at + 1) % frames.length), interval);
-    } else if (!visible && timer !== undefined) {
-      clearInterval(timer);
-      timer = undefined;
-    }
+    visible = entries[entries.length - 1].isIntersecting;
+    update();
   }).observe(stage);
+  button?.addEventListener("click", () => {
+    paused = !paused;
+    button.setAttribute("aria-pressed", String(paused));
+    update();
+  });
 }
 document.querySelectorAll<HTMLElement>("[data-frames]").forEach(animate);
 
@@ -58,7 +70,8 @@ if (form && inline?.textContent) {
   const input = form.querySelector<HTMLInputElement>("input")!;
   const select = form.querySelector<HTMLSelectElement>("select")!;
   // The output sits in its own figure beside the form, so look for it on the whole page.
-  const out = document.querySelector<HTMLElement>("[data-banner-out]")!;
+  const stage = document.querySelector<HTMLElement>("[data-banner-out]")!;
+  const out = stage.querySelector("pre")!;
   const first = inline.dataset.id ?? select.value;
   const fonts = new Map<string, Font>([[first, JSON.parse(inline.textContent) as Font]]);
   const params = new URLSearchParams(location.search);
@@ -81,8 +94,10 @@ if (form && inline?.textContent) {
     }
     if (turn !== latest) return; // a newer change got here first
     out.textContent = figlet(font, input.value);
-    const stage = out.closest<HTMLElement>(".ascii-stage");
-    if (stage) reachable(stage);
+    const cols = Math.max(...out.textContent.split("\n").map((line) => line.length), 1);
+    stage.style.setProperty("--cols", String(cols)); // short words come out bigger (AsciiFigure.astro)
+    stage.setAttribute("aria-label", `Banner: ${input.value || "nothing yet"}`);
+    reachable(stage);
     if (!remember) return;
     const url = new URL(location.href);
     if (input.value) url.searchParams.set("banner", input.value);
@@ -97,41 +112,9 @@ if (form && inline?.textContent) {
   void draw(false);
 }
 
-// Copy buttons: a figure copies the frame on screen right now, and `data-copy-from` names another
-// element (the banner). They only appear where the clipboard works, like the clone button.
-const live = document.createElement("p");
-live.className = "visually-hidden";
-live.setAttribute("aria-live", "polite");
-document.body.appendChild(live);
-
-if (navigator.clipboard && window.isSecureContext) {
-  document.querySelectorAll<HTMLButtonElement>("[data-copy-art]").forEach((btn) => {
-    btn.hidden = false;
-    const label = btn.querySelector("span");
-    const original = label ? label.textContent : "";
-    let timer: number | undefined;
-    btn.addEventListener("click", () => {
-      const from = btn.dataset.copyFrom;
-      const figure = btn.closest(".ascii-figure");
-      // `.is-on` is the frame on screen. (A selector list like ".is-on, .frame" would return whichever
-      // comes first in the page, which is always the first frame.) A still figure has no `.is-on`.
-      const source = from
-        ? document.querySelector<HTMLElement>(from)
-        : (figure?.querySelector<HTMLElement>(".ascii-frame.is-on") ?? figure?.querySelector<HTMLElement>(".ascii-frame"));
-      const text = source?.textContent ?? "";
-      if (!text.trim()) return;
-      navigator.clipboard.writeText(text).then(() => {
-        btn.classList.add("is-copied");
-        if (label) label.textContent = "copied!";
-        live.textContent = "Copied to the clipboard";
-        clearTimeout(timer);
-        timer = window.setTimeout(() => {
-          btn.classList.remove("is-copied");
-          if (label) label.textContent = original;
-        }, 1600);
-      });
-    });
-  });
+// A figure's button copies the frame on screen right now. (A still picture has no `.is-on`.)
+for (const button of document.querySelectorAll<HTMLButtonElement>("[data-copy-art]")) {
+  const figure = button.closest(".ascii-figure")!;
+  const frame = () => figure.querySelector(".ascii-frame.is-on") ?? figure.querySelector(".ascii-frame:last-child");
+  copyButton(button, () => frame()?.textContent ?? "", "Copied to the clipboard");
 }
-
-export {};

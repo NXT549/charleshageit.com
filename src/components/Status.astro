@@ -1,0 +1,10 @@
+---
+// A project's sticker: Shipped, In progress, Live or Archived. Nothing if the config doesn't say.
+import { stickerFor, type Project } from "../lib/showcase";
+
+interface Props { project: Project; class?: string }
+const { project, class: extra } = Astro.props;
+const sticker = stickerFor(project);
+---
+
+{sticker && <span class:list={["badge", `badge--${sticker.badge}`, extra]}>{sticker.label}</span>}

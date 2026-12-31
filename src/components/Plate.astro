@@ -1,0 +1,74 @@
+---
+// A project in the catalogue on the home page: its picture whole, what it is, how to try it and a line of facts.
+import Actions from "./Actions.astro";
+import Icon from "./Icon.astro";
+import Mount from "./Mount.astro";
+import Rich from "./Rich.astro";
+import Status from "./Status.astro";
+import Time from "./Time.astro";
+import { plate, projectPath, type Project } from "../lib/showcase";
+import { plural } from "../lib/format";
+
+interface Props {
+  project: Project;
+  /** Across the whole page, picture beside words, instead of half of it with the picture on top. */
+  wide?: boolean;
+}
+const { project: p, wide = false } = Astro.props;
+const made = [p.language?.name, ...p.frameworks.map((f) => f.label)].filter(Boolean).join(", ");
+---
+
+<article class:list={["plate glow", wide && "plate--wide"]} id={`project-${p.name}`} style={p.pop ? `--pop: var(--${p.pop})` : undefined} data-rise>
+  <Mount project={p} sizes={wide ? "(min-width: 900px) 640px, 92vw" : "(min-width: 760px) 540px, 92vw"}>
+    {p.embed && (
+      <button class="btn btn--primary btn--sm js-only plate__try" type="button" data-play={p.name} data-src={p.embed} data-title={p.title}>
+        <Icon name="play" />Try it right here<span class="visually-hidden">: {p.title}</span>
+      </button>
+    )}
+  </Mount>
+  <Status project={p} class="plate__status" />
+  <div class="plate__words">
+    <p class="label plate__label"><span class="num">{plate(p)}</span>{p.kind}</p>
+    <h3 class="plate__title"><a href={projectPath(p)}>{p.title}</a></h3>
+    {p.tagline && <p class="plate__tagline"><Rich text={p.tagline} /></p>}
+    {p.blurb && <p class="plate__blurb"><Rich text={p.blurb} /></p>}
+    <Actions project={p} />
+    <p class="label plate__facts">
+      {made && <span>{made}</span>}
+      {p.release && <span>{p.release.tag}</span>}
+      {p.stars > 0 && <span>{plural(p.stars, "star")}</span>}
+      <span>changed <Time iso={p.pushedAt} /></span>
+    </p>
+  </div>
+</article>
+
+<style>
+  .plate {
+    --lift: 10px; --dot: 7px;
+    display: grid; grid-template-rows: auto 1fr;
+  }
+  .plate > :global(.mount) { border-bottom: var(--rule); border-radius: calc(var(--radius-lg) - var(--stroke)) calc(var(--radius-lg) - var(--stroke)) 0 0; }
+  .plate__words { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-3); min-width: 0; padding: var(--space-5); }
+  .plate__label { display: flex; align-items: center; gap: 10px; }
+  .plate__title { font-size: var(--text-title); font-weight: 900; line-height: 1; letter-spacing: var(--tracking-tight); overflow-wrap: anywhere; }
+  .plate__title a { text-decoration: none; }
+  .plate__title a:hover { background: none; text-decoration: underline; text-decoration-color: var(--pop, var(--spot)); text-decoration-thickness: 0.12em; text-underline-offset: 0.12em; }
+  .plate__tagline { font-size: var(--text-lg); font-weight: 600; line-height: 1.4; }
+  .plate__blurb { color: var(--ink-soft); max-width: 60ch; }
+  .plate__words :global(.actions) { margin-block: auto var(--space-2); padding-top: var(--space-2); }
+  .plate__facts { display: flex; flex-wrap: wrap; width: 100%; padding-top: var(--space-3); border-top: var(--rule-soft); }
+  .plate__facts span:not(:last-child)::after { content: "·"; margin-inline: 0.7em; }
+  .plate > :global(.plate__status) { position: absolute; z-index: 1; left: var(--space-3); top: -10px; }
+  .plate__try { position: absolute; right: var(--space-3); bottom: var(--space-3); border-color: var(--paper); }
+  @media (max-width: 719px) { .plate__try { display: none; } }
+
+  @media (min-width: 640px) { .plate__words { padding: var(--space-6); } }
+  @media (min-width: 760px) { .plate--wide { grid-column: 1 / -1; } }
+  @media (min-width: 900px) {
+    .plate--wide { grid-template: none / minmax(0, 1.35fr) minmax(0, 1fr); }
+    .plate--wide > :global(.mount) { border-bottom: 0; border-right: var(--rule); border-radius: calc(var(--radius-lg) - var(--stroke)) 0 0 calc(var(--radius-lg) - var(--stroke)); }
+    .plate--wide .plate__title { font-size: clamp(2.75rem, 1.2rem + 2.9vw, 4rem); }
+    .plate--wide .plate__words { justify-content: center; }
+    .plate--wide .plate__words :global(.actions) { margin-top: 0; }
+  }
+</style>

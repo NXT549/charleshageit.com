@@ -115,8 +115,8 @@ query Showcase($login: String!, $cursor: String) {
         name nameWithOwner url description homepageUrl
         stargazerCount forkCount isFork isArchived isPrivate
         createdAt updatedAt pushedAt
-        primaryLanguage { name color }
-        languages(first: ${LANGUAGES}, orderBy: { field: SIZE, direction: DESC }) { edges { size node { name color } } }
+        primaryLanguage { name }
+        languages(first: ${LANGUAGES}, orderBy: { field: SIZE, direction: DESC }) { edges { size node { name } } }
         repositoryTopics(first: 20) { nodes { topic { name } } }
         latestRelease {
           tagName name publishedAt url
@@ -163,7 +163,6 @@ export function fromGraphQLRepo(node) {
     primaryLanguage: node.primaryLanguage,
     languages: ((node.languages && node.languages.edges) || []).map((e) => ({
       name: e.node.name,
-      color: e.node.color,
       size: e.size,
     })),
     topics: ((node.repositoryTopics && node.repositoryTopics.nodes) || []).map((t) => t.topic.name),
@@ -226,7 +225,7 @@ export function fromRestRepo(r) {
     createdAt: r.created_at,
     updatedAt: r.updated_at,
     pushedAt: r.pushed_at,
-    primaryLanguage: r.language ? { name: r.language, color: null } : null,
+    primaryLanguage: r.language ? { name: r.language } : null,
     languages: [],
     topics: r.topics || [],
     release: null,
@@ -296,7 +295,7 @@ export async function fetchViaRest({ login, token, config, fetchImpl = fetch }) 
     }
 
     repo.languages = Object.entries(languages || {})
-      .map(([name, size]) => ({ name, color: null, size }))
+      .map(([name, size]) => ({ name, size }))
       .sort((a, b) => b.size - a.size)
       .slice(0, LANGUAGES);
 
@@ -386,7 +385,7 @@ export function normalize({ user, repos, fetchedAt = null }, config) {
     .map((r) => {
       const o = overrides[r.name] || {};
       const topics = [...new Set((r.topics || []).map(slugify))];
-      const lang = language(r.primaryLanguage && r.primaryLanguage.name, r.primaryLanguage && r.primaryLanguage.color);
+      const lang = language(r.primaryLanguage && r.primaryLanguage.name);
       if (lang) languageNames.set(lang.slug, lang.name);
       const totalSize = (r.languages || []).reduce((s, l) => s + (l.size || 0), 0) || 1;
       const homepage = homepageUrl(o.live || r.homepage);
@@ -407,7 +406,6 @@ export function normalize({ user, repos, fetchedAt = null }, config) {
         url: httpUrl(r.url),
         tagline,
         blurb,
-        highlights: (o.highlights || []).filter(text),
         does: steps(o.does),
         how: steps(o.how),
         homepage,
@@ -429,7 +427,7 @@ export function normalize({ user, repos, fetchedAt = null }, config) {
         forks: r.forks || 0,
         language: lang,
         languages: (r.languages || []).map((l) => ({
-          ...language(l.name, l.color),
+          ...language(l.name),
           share: Math.round(((l.size || 0) / totalSize) * 1000) / 10,
         })),
         topics: topics.filter((t) => !featuredTopic || t !== slugify(featuredTopic)),

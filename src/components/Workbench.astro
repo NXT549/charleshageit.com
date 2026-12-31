@@ -1,17 +1,55 @@
 ---
-import { getShowcase } from "../lib/showcase";
-import { renderRepoGrid } from "../../showcase/render.mjs";
-import FilterBar from "./FilterBar.astro";
+// 03: every project on GitHub, most recently touched first, with its latest change. The things each one is made
+// with are links that narrow the list down (src/scripts/filter.ts), and the choice stays in the address bar.
+import SectionHead from "./SectionHead.astro";
+import Time from "./Time.astro";
+import { getShowcase, projectPath, type Project } from "../lib/showcase";
 
-const data = await getShowcase();
+const { repos, generatedAt } = await getShowcase();
+
+/** What a project is made with, each with the ?key=value that finds it. */
+const made = (p: Project) => [
+  ...(p.language ? [{ key: "language", value: p.language.slug, label: p.language.name }] : []),
+  ...p.frameworks.map((f) => ({ key: "framework", value: f.slug, label: f.label })),
+  ...p.topics.filter((t) => !p.frameworks.some((f) => f.slug === t)).slice(0, 3).map((t) => ({ key: "topic", value: t, label: t })),
+];
 ---
 
-<section id="workbench" class="section container">
-  <header class="section-head">
-    <p class="eyebrow">No. 03 · Workbench</p>
-    <h2><span class="text-pop">On the workbench</span></h2>
-    <p class="sub">Everything on my GitHub, most recently touched first. Pulled from the GitHub API, so it updates by itself.</p>
-  </header>
-  <FilterBar facets={data.facets} target="repo-grid" empty="repo-grid-empty" />
-  <Fragment set:html={renderRepoGrid(data)} />
+<section id="workbench" class="section container" aria-labelledby="workbench-title" data-filter>
+  <SectionHead section="log" id="workbench-title">
+    On the <span class="text-pop">workbench.</span>
+    {generatedAt && <Fragment slot="aside">synced with GitHub <Time iso={generatedAt} /></Fragment>}
+  </SectionHead>
+  <p class="bench__status"><span data-filter-status aria-live="polite">Every project, most recently touched first. Pick a tag to narrow it down.</span> <button class="btn btn--sm" type="button" data-filter-reset hidden>Show everything</button></p>
+  <ol class="bench">
+    {repos.map((p) => (
+      <li data-row data-language={p.language?.slug} data-framework={p.frameworks.map((f) => f.slug).join(" ")} data-topic={p.topics.join(" ")}>
+        <h3><a href={projectPath(p)}>{p.title}</a></h3>
+        <p class="bench__change quiet">{p.commits[0] ? <a href={p.commits[0].url}>{p.commits[0].message}</a> : p.tagline}</p>
+        <p class="bench__made">{made(p).map(({ key, value, label }) => <a class="tag" href={`/?${key}=${value}#workbench`} data-key={key} data-value={value}>{label}</a>)}</p>
+        <p class="label bench__when"><Time iso={p.pushedAt} /></p>
+      </li>
+    ))}
+  </ol>
+  <a class="btn btn--primary" href="/log/">Read the whole log</a>
 </section>
+
+<script>
+  import "../scripts/filter";
+</script>
+
+<style>
+  .bench__status { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); min-height: 36px; margin-bottom: var(--space-4); font-size: var(--text-lg); color: var(--ink-soft); }
+  .bench { list-style: none; margin: 0 0 var(--space-6); padding: 0; border-top: var(--rule); }
+  .bench li { display: grid; gap: var(--space-2) var(--space-5); align-items: baseline; padding-block: var(--space-4); border-bottom: var(--rule-soft); }
+  .bench h3 { font-size: var(--text-xl); font-weight: 800; }
+  .bench h3 a { text-decoration: none; }
+  .bench__change { min-width: 0; color: var(--ink-soft); }
+  .bench__made { display: flex; flex-wrap: wrap; gap: 6px; }
+  @media (max-width: 859px) { .bench__when { order: -1; } }
+  @media (min-width: 860px) {
+    .bench li { grid-template-columns: 210px minmax(0, 1fr) auto 118px; }
+    .bench__made { justify-content: flex-end; }
+    .bench__when { text-align: right; }
+  }
+</style>

@@ -1,16 +1,28 @@
 ---
-import { getShowcase } from "../lib/showcase";
-import { renderSpotlight } from "../../showcase/render.mjs";
+// 01: the featured projects, one plate each. The first gets the width of the page, the rest go two by two, and one
+// left over at the end gets the width of the page as well.
+import Plate from "./Plate.astro";
+import Player from "./Player.astro";
+import SectionHead from "./SectionHead.astro";
+import { getCatalogue } from "../lib/showcase";
+import { capital, inWords } from "../lib/format";
 
-const data = await getShowcase();
+const plates = (await getCatalogue()).filter((p) => p.featured);
+const playable = plates.filter((p) => p.playable).length;
 ---
 
-<section id="projects" class="section container">
-  <header class="section-head">
-    <p class="eyebrow">No. 02 · Projects</p>
-    <h2><span class="text-pop">The projects</span></h2>
-    <p class="sub">The good stuff. Click around, they all work (mostly).</p>
-  </header>
-
-  <Fragment set:html={renderSpotlight(data)} />
+<section id="projects" class="section container" aria-labelledby="projects-title">
+  <SectionHead section="projects" id="projects-title">
+    {capital(inWords(plates.length))} little {plates.length === 1 ? "thing" : "things"}, <span class="text-pop">so far.</span>
+    {playable > 0 && <Fragment slot="aside">{playable} to play in your browser</Fragment>}
+  </SectionHead>
+  <div class="plates">
+    {plates.map((p, i) => <Plate project={p} wide={i === 0 || (i === plates.length - 1 && i % 2 === 1)} />)}
+  </div>
+  <Player />
 </section>
+
+<style>
+  .plates { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-7); }
+  @media (min-width: 760px) { .plates { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-7) var(--space-6); } }
+</style>

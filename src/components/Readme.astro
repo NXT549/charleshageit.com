@@ -1,0 +1,81 @@
+---
+// A project's whole README, folded away under its file name. It unfolds for a link to one of its headings, which
+// keep the ids GitHub gives them. Links and pictures inside it are sorted out in src/lib/readme.ts.
+import type { Project } from "../lib/showcase";
+import { renderReadme } from "../lib/readme";
+
+interface Props { project: Project; open?: boolean }
+const { project, open = false } = Astro.props;
+---
+
+<details class="panel" id="readme" open={open}>
+  <summary><h2>README.md</h2><span class="label">The long version, straight from GitHub</span></summary>
+  <div class="readme" set:html={renderReadme(project.readme!, project)} />
+</details>
+
+<script>
+  // Browsers are starting to do this themselves, but not all of them do yet.
+  const readme = document.querySelector<HTMLDetailsElement>("#readme")!;
+  const unfold = () => {
+    const target = [...readme.querySelectorAll("[id]")].find((el) => location.hash === `#${encodeURI(el.id)}`);
+    if (!target) return;
+    readme.open = true;
+    target.scrollIntoView();
+  };
+  window.addEventListener("hashchange", unfold);
+  unfold();
+</script>
+
+<style>
+  details { overflow: clip; }
+  summary {
+    display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1) var(--space-4);
+    padding: var(--space-4) var(--space-5); cursor: pointer; list-style: none;
+  }
+  summary::-webkit-details-marker { display: none; }
+  summary h2 { font: 600 var(--text-lg) / 1.3 var(--font-mono); letter-spacing: 0; }
+  summary::after { content: "Unfold it"; margin-left: auto; font: 600 var(--text-sm) / 1 var(--font-sans); text-decoration: underline; text-decoration-color: var(--spot); text-decoration-thickness: 2px; text-underline-offset: 3px; }
+  summary:hover { background: var(--spot); }
+  summary:hover::after { text-decoration-color: var(--ink); }
+  details[open] summary { border-bottom: var(--rule); }
+  details[open] summary::after { content: "Fold it away"; }
+  summary:focus-visible { outline-offset: -5px; }
+</style>
+
+<style is:global>
+  .readme { display: grid; grid-template-columns: minmax(0, 76ch); justify-content: center; gap: var(--space-4); padding: var(--space-5); color: var(--ink-soft); overflow-wrap: anywhere; }
+  @media (min-width: 640px) { .readme { padding: var(--space-6) var(--space-7) var(--space-7); } }
+  .readme > * { margin: 0; min-width: 0; }
+  .readme strong { color: var(--ink); font-weight: 650; }
+
+  .readme :is(h3, h4, h5, h6) { color: var(--ink); margin-top: var(--space-5); }
+  .readme h3 { padding-bottom: var(--space-2); border-bottom: var(--rule-soft); }
+  .readme h4 { font: 700 var(--text-lg) / 1.3 var(--font-sans); letter-spacing: -0.01em; }
+  .readme :is(h5, h6) { font: 700 var(--text-base) / 1.3 var(--font-sans); letter-spacing: 0; }
+
+  .readme :is(ul, ol) { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); padding-left: 1.5em; }
+  .readme li { min-width: 0; }
+  .readme ul { list-style: none; }
+  .readme ul > li { position: relative; }
+  .readme ul > li::before {
+    content: ""; position: absolute; left: -1.4em; top: 0.62em; width: 11px; height: 7px; rotate: -14deg;
+    background: var(--spot); border-radius: var(--radius-bean); box-shadow: var(--keyline);
+  }
+  .readme ol > li::marker { font-family: var(--font-mono); font-weight: 600; color: var(--ink); }
+  .readme li > :is(ul, ol) { margin-top: var(--space-2); }
+
+  .readme hr { width: 100%; border: 0; border-top: var(--rule-dotted); }
+  .readme blockquote { padding: var(--space-3) var(--space-4); border-left: 4px solid var(--spot); border-radius: 0 var(--radius-sm) var(--radius-sm) 0; background: var(--spot-wash); color: var(--ink); }
+
+  .readme img { max-width: 100%; height: auto; border-radius: var(--radius-sm); }
+  /* Badge links are small; give them room so each one is an easy target. */
+  .readme a:has(> img) { display: inline-block; padding: var(--space-1) 0; margin-right: var(--space-2); }
+  .readme a:has(> img):hover { background: none; }
+  .readme pre { font-size: var(--text-sm); }
+  .readme pre code { font-size: 1em; }
+
+  /* Tables: ruled like a price list, and they scroll on narrow screens. */
+  .readme table { display: block; max-width: 100%; overflow-x: auto; border-collapse: collapse; font-size: var(--text-sm); }
+  .readme :is(th, td) { padding: 9px 14px; border-bottom: var(--rule-soft); text-align: left; vertical-align: top; }
+  .readme th { font-weight: 650; color: var(--ink); border-bottom: var(--rule); }
+</style>

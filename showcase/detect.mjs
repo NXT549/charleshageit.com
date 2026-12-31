@@ -31,43 +31,8 @@ export function splitBlurb(value) {
   return m ? [m[1], m[2]] : [s, ""];
 }
 
-// GitHub Linguist colours, for the REST fallback (GraphQL hands us these directly).
-const LANGUAGE_COLORS = {
-  JavaScript: "#f1e05a",
-  TypeScript: "#3178c6",
-  Python: "#3572A5",
-  HTML: "#e34c26",
-  CSS: "#663399",
-  SCSS: "#c6538c",
-  Shell: "#89e051",
-  PowerShell: "#012456",
-  Batchfile: "#C1F12E",
-  Go: "#00ADD8",
-  Rust: "#dea584",
-  Java: "#b07219",
-  Kotlin: "#A97BFF",
-  Swift: "#F05138",
-  "C#": "#178600",
-  "C++": "#f34b7d",
-  C: "#555555",
-  Ruby: "#701516",
-  PHP: "#4F5D95",
-  Lua: "#000080",
-  Dart: "#00B4AB",
-  Vue: "#41b883",
-  Svelte: "#ff3e00",
-  Astro: "#ff5a03",
-  "Jupyter Notebook": "#DA5B0B",
-  GDScript: "#355570",
-  Dockerfile: "#384d54",
-  Makefile: "#427819",
-  MDX: "#fcb32c",
-  Markdown: "#083fa1",
-};
-
-export function language(name, color) {
-  if (!name) return null;
-  return { name, slug: slugify(name), color: color || LANGUAGE_COLORS[name] || "#8b949e" };
+export function language(name) {
+  return name ? { name, slug: slugify(name) } : null;
 }
 
 // slug -> [label, matchers]. A matcher is a dependency name in package.json,

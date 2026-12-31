@@ -1,0 +1,46 @@
+---
+// How something goes, step by step: numbered cards joined by a dotted line, across the page on wide screens and
+// down it on phones. Anything passed in goes on the last card, which is then printed in solid spot ink.
+import Rich from "./Rich.astro";
+
+interface Props { steps: { title: string; text?: string; note?: string | null }[] }
+const { steps } = Astro.props;
+const finish = Astro.slots.has("default");
+---
+
+<ol class:list={["steps", finish && "steps--finish"]}>
+  {steps.map(({ title, text, note }, i) => (
+    <li data-rise>
+      <span class="steps__no" aria-hidden="true">{i + 1}</span>
+      <div>
+        <h3>{title}</h3>
+        {text && <p><Rich text={text} /></p>}
+        {note && <p class="hand">{note}</p>}
+        {i === steps.length - 1 && <slot />}
+      </div>
+    </li>
+  ))}
+</ol>
+
+<style>
+  .steps { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-5); }
+  .steps li {
+    position: relative; display: grid; grid-template-columns: 2.4rem minmax(0, 1fr); gap: var(--space-2);
+    padding: var(--space-4) var(--space-4) var(--space-5);
+    border: var(--rule); border-radius: var(--radius-lg); background: var(--paper-3);
+  }
+  .steps li:not(:last-child)::after { content: ""; position: absolute; left: calc(var(--space-4) + 0.8rem); top: calc(100% + var(--stroke)); height: var(--space-5); border-left: 3px dotted var(--ink); }
+  .steps__no { font: italic 800 2.5rem / 0.9 var(--font-display); letter-spacing: var(--tracking-tight); color: var(--spot); -webkit-text-stroke: 3px var(--ink); paint-order: stroke fill; }
+  .steps div { display: grid; gap: var(--space-2); align-content: start; justify-items: start; min-width: 0; padding-top: 5px; }
+  .steps h3 { font: 700 var(--text-lg) / 1.25 var(--font-sans); letter-spacing: -0.01em; }
+  .steps p:not(.hand) { color: var(--ink-soft); overflow-wrap: anywhere; }
+  .steps .hand { --rot: -2deg; margin-top: var(--space-1); font-size: 1.4rem; }
+  .steps--finish li:last-child { background: var(--spot); }
+  .steps--finish li:last-child .steps__no { color: var(--ink); -webkit-text-stroke: 0; }
+  @media (min-width: 980px) {
+    .steps { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: var(--space-4); }
+    .steps li { grid-template: auto 1fr / minmax(0, 1fr); min-height: 150px; }
+    .steps li:not(:last-child)::after { left: calc(100% + var(--stroke)); top: 38px; width: var(--space-4); height: 0; border-left: 0; border-top: 3px dotted var(--ink); }
+    .steps div { padding-top: 0; }
+  }
+</style>

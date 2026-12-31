@@ -2,26 +2,26 @@
 // Pip, walking along his runway. Click him to change his flavour, which reprints the whole site in that
 // ink (src/scripts/flavour.ts); the hero's terminal can also talk to him (`pip grape`, `pip say hi`) by
 // dispatching a "pip" event on window, see src/scripts/shell.ts. His flavour is remembered between
-// visits, and the browser tab's icon changes to match.
+// visits, and the browser tab's icon changes to match. The button sends him off for a nap, and any poke
+// wakes him up. He also stops while he's off screen.
 import SPRITES from "./pip-sprites.js";
 
 interface Props {
-  /** The handwritten note pointing at Pip. */
-  hint?: string;
   /** A small printed label at the top left of the runway. */
-  label?: string;
+  label: string;
+  /** The handwritten note pointing at Pip. */
+  hint: string;
 }
 
-const { hint = "this is Pip! click him", label } = Astro.props;
+const { label, hint } = Astro.props;
 const flavours = Object.keys(SPRITES.flavors);
 ---
 
 <div class="stage">
-  {label && <p class="eyebrow stage-label">{label}</p>}
+  <p class="label stage__label">{label}<button class="tag js-only" type="button" aria-pressed="false" data-nap>nap</button></p>
+  <p class="hand stage__hint js-only" aria-hidden="true">{hint}<svg viewBox="0 0 46 30"><path d="M42 3 C 32 8, 22 20, 6 26 M6 26 l9 -1 M6 26 l4 -8" /></svg></p>
   <canvas id="pip" width="32" height="19" tabindex="0" role="button" aria-label="Pip, a pixel-art jellybean. Click to change his flavour, and the ink this site is printed in." data-flavours={flavours.join(" ")}></canvas>
-  <div class="bubble" id="bubble">hi!</div>
-  <div class="stage-hint hand" aria-hidden="true">{hint}<svg viewBox="0 0 46 30"><path d="M42 3 C 32 8, 22 20, 6 26 M6 26 l9 -1 M6 26 l4 -8" /></svg></div>
-  <div class="ground"></div>
+  <p class="stage__bubble" aria-live="polite"></p>
 </div>
 
 <script>
@@ -37,11 +37,12 @@ const flavours = Object.keys(SPRITES.flavors);
 
   // Pip walks around the hero.
   const canvas = document.getElementById("pip") as HTMLCanvasElement | null;
-  const bubble = document.getElementById("bubble");
   const ctx = canvas?.getContext("2d");
   const stage = canvas?.parentElement;
+  const bubble = stage?.querySelector<HTMLElement>(".stage__bubble");
+  const nap = stage?.querySelector<HTMLButtonElement>("[data-nap]");
 
-  if (canvas && bubble && ctx && stage) {
+  if (canvas && ctx && stage && bubble && nap) {
     const W = 32, H = 19;
     const flavours = Object.keys(SPRITES.flavors) as Flavour[];
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -49,6 +50,7 @@ const flavours = Object.keys(SPRITES.flavors);
     let flavour = 0;
     let x = 40, dir = 1, t = 0, last = 0, modeUntil = 0;
     let mode: Mode = "walk";
+    let asleep = false, onScreen = false, frame = 0;
     let bubbleTimer: ReturnType<typeof setTimeout> | undefined;
 
     const paint = (target: CanvasRenderingContext2D, name: Frame, flip: boolean, dy = 0) => {
@@ -101,7 +103,9 @@ const flavours = Object.keys(SPRITES.flavors);
 
     const say = (text: string) => {
       bubble.textContent = text;
-      bubble.style.left = x + 64 + "px";
+      // Over his head, but never off the edge of the runway.
+      const half = bubble.offsetWidth / 2;
+      bubble.style.left = Math.max(half, Math.min(x + 64, stage.clientWidth - half)) + "px";
       bubble.classList.add("show");
       clearTimeout(bubbleTimer);
       bubbleTimer = setTimeout(() => bubble.classList.remove("show"), Math.max(1600, text.length * 90));
@@ -109,6 +113,7 @@ const flavours = Object.keys(SPRITES.flavors);
 
     const act = (next: Mode, ms: number, still: Frame) => {
       stage.classList.add("poked");
+      sleep(false);
       mode = next;
       modeUntil = t + ms;
       if (reduced) draw(still, false);
@@ -159,8 +164,25 @@ const flavours = Object.keys(SPRITES.flavors);
       else if (mode === "dizzy") f = `dizzy_${((t / 160) | 0) % 4}` as Frame;
       else f = ((t / 2400) | 0) % 3 === 2 && t % 2400 < 180 ? "idle_blink" : (`idle_${((t / 400) | 0) % 4}` as Frame);
       draw(f, dir < 0);
-      requestAnimationFrame(tick);
+      frame = requestAnimationFrame(tick);
     };
+    // He only moves while he's awake and there's somebody to see it.
+    const update = () => {
+      cancelAnimationFrame(frame);
+      last = 0;
+      if (!reduced && onScreen && !asleep) frame = requestAnimationFrame(tick);
+    };
+    const sleep = (on: boolean) => {
+      if (on === asleep) return;
+      asleep = on;
+      nap.setAttribute("aria-pressed", String(on));
+      if (on) draw("idle_blink", dir < 0);
+      update();
+    };
+    nap.addEventListener("click", () => {
+      sleep(!asleep);
+      say(asleep ? "zzz..." : "*yawn*");
+    });
 
     // The page head has already put the saved flavour on <html>; fall back to storage just in case.
     let saved: string | null = currentFlavour();
@@ -171,8 +193,42 @@ const flavours = Object.keys(SPRITES.flavors);
       // Stand still; pokes and commands swap to a still pose instead of animating.
       canvas.style.transform = "translateX(40px)";
       draw("idle_0", false);
+      nap.hidden = true;
     } else {
-      requestAnimationFrame(tick);
+      new IntersectionObserver((entries) => {
+        onScreen = entries[entries.length - 1].isIntersecting;
+        update();
+      }).observe(stage);
     }
   }
 </script>
+
+<style>
+  /* Pip walks the whole width of the page along a ruled ground line, with a strip of halftone under it. */
+  .stage { position: relative; height: 136px; }
+  .stage::after {
+    content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 18px; border-top: var(--rule);
+    background: linear-gradient(transparent, var(--paper)), radial-gradient(circle, var(--spot) 1.4px, transparent 1.7px) 0 0 / var(--dot) var(--dot);
+  }
+  .stage__label { position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: var(--space-3); }
+  .stage__label button { min-height: 26px; padding-block: 0; background: none; cursor: pointer; }
+  .stage__label button:hover, .stage__label button[aria-pressed="true"] { color: var(--paper); background: var(--ink); border-color: var(--ink); }
+  .stage__hint { position: absolute; right: 4px; top: 0; --rot: 3deg; text-align: right; color: var(--ink); transition: opacity var(--dur); }
+  .stage__hint svg { width: 46px; height: 30px; margin: 2px 0 0 auto; }
+  .stage__hint path { fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+  .stage:global(.poked) .stage__hint { opacity: 0; }
+  @media (max-width: 620px) {
+    .stage__hint { left: 0; right: auto; top: 34px; --rot: -2deg; font-size: 1.4rem; }
+    .stage__hint svg { display: none; }
+    .stage { height: 170px; }
+  }
+  canvas { position: absolute; z-index: 1; left: 0; bottom: 18px; width: 128px; height: 76px; image-rendering: pixelated; cursor: pointer; touch-action: manipulation; }
+  canvas:focus-visible { outline-offset: 6px; }
+  .stage__bubble {
+    position: absolute; z-index: 2; bottom: 100px; width: max-content; max-width: 100%; transform: translateX(-50%) rotate(-3deg);
+    padding: 2px 14px 4px; border: var(--rule); border-radius: var(--radius); background: var(--paper-3);
+    font: 600 1.4rem / 1.1 var(--font-hand); text-align: center; overflow-wrap: anywhere;
+    opacity: 0; transition: opacity var(--dur); pointer-events: none;
+  }
+  .stage__bubble:global(.show) { opacity: 1; }
+</style>

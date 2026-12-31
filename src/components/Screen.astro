@@ -1,0 +1,42 @@
+---
+// A terminal window with the printing's shapes behind it: a disc of spot ink, a halftone field of the partner ink
+// overprinting it, and a starburst on the corner (the "burst" slot). In the hero, and on the 404 page.
+interface Props {
+  /** What the title bar says. */
+  title: string;
+  /** Make it one you can type in (src/scripts/shell.ts). */
+  shell?: boolean;
+}
+const { title, shell = false } = Astro.props;
+---
+
+<div class="screen">
+  <div class="terminal">
+    <div class="terminal__bar">
+      <span class="terminal__dots" aria-hidden="true"><i></i><i></i><i></i></span>
+      <span class="label terminal__title">{title}</span>
+    </div>
+    <div class:list={["terminal__body", shell && "shell"]} data-shell={shell || undefined}><slot /></div>
+  </div>
+  <span class="burst" aria-hidden="true"><span><slot name="burst" /></span></span>
+</div>
+
+<style>
+  .screen { position: relative; isolation: isolate; min-width: 0; padding-block: var(--space-5); }
+  .screen::before {
+    content: ""; position: absolute; z-index: -2; right: -9%; top: -4%; width: min(var(--disc, 74%), 440px); aspect-ratio: 1; border-radius: 50%;
+    background: var(--spot);
+    animation: bean-in 0.9s var(--ease-out) 0.15s backwards;
+  }
+  .screen::after {
+    content: ""; position: absolute; z-index: -1; left: -9%; bottom: -5%; width: 58%; height: 60%; border-radius: var(--radius-lg);
+    background: radial-gradient(circle, var(--spot-2) 2.1px, transparent 2.4px) 0 0 / 9px 9px;
+    mix-blend-mode: multiply;
+  }
+  .terminal { position: relative; rotate: -1.4deg; box-shadow: var(--cast); }
+  .burst { position: absolute; z-index: 2; right: -14px; bottom: -34px; }
+  @media (max-width: 560px) {
+    .terminal { rotate: -0.8deg; }
+    .burst { width: 104px; right: -6px; bottom: -44px; }
+  }
+</style>

@@ -1,0 +1,51 @@
+---
+// A project's picture, whole, mounted on a field of the project's own ink (--pop). Pixel sprites stand on a
+// desk instead ("scene" in showcase/config.json), and a project with no picture shows its name at a prompt.
+// Anything passed in sits on top: the sticker, the button that starts the demo.
+import Picture from "./Picture.astro";
+import type { Project } from "../lib/showcase";
+
+interface Props { project: Project; sizes: string; eager?: boolean }
+const { project: { name, image, scene, note }, sizes, eager } = Astro.props;
+---
+
+<div class:list={["mount", image?.pixelArt && "mount--sprite", scene && `mount--${scene}`]}>
+  <div class="mount__frame">
+    {image ? <Picture picture={image} sizes={sizes} eager={eager} /> : <p class="mount__name">~/{name}</p>}
+  </div>
+  {note && <p class="hand mount__note">{note}</p>}
+  <slot />
+</div>
+
+<style>
+  .mount {
+    position: relative; isolation: isolate; overflow: hidden; container-type: inline-size;
+    display: grid; align-items: center;
+    padding: clamp(var(--space-4), 2.6vw, var(--space-6));
+    background: var(--pop, var(--spot));
+  }
+  /* a screen of ink dots, heaviest in one corner */
+  .mount::before {
+    content: ""; position: absolute; z-index: -1; inset: 0; opacity: 0.4;
+    background: radial-gradient(circle, var(--ink) 1.2px, transparent 1.5px) 0 0 / var(--dot) var(--dot);
+    -webkit-mask: linear-gradient(315deg, #000, transparent 62%); mask: linear-gradient(315deg, #000, transparent 62%);
+  }
+  .mount__frame { position: relative; display: grid; place-items: center; aspect-ratio: 1200 / 630; }
+  .mount__frame :global(img) { width: 100%; height: auto; border: var(--rule); border-radius: var(--radius-sm); background: var(--paper-3); }
+  .mount__name { font: 500 var(--text-xl) / 1.2 var(--font-mono); overflow-wrap: anywhere; }
+
+  /* A sprite, at a whole number of screen pixels to each of its own */
+  .mount--sprite .mount__frame :global(img) { width: min(46%, 192px); border: 0; border-radius: 0; background: none; image-rendering: pixelated; transition: translate var(--dur) var(--ease-bounce); }
+  :global(.glow:hover) .mount--sprite :global(img) { translate: 0 -8px; }
+
+  /* The desk: a ruled edge to stand on, and a disc of plain paper behind, so a sprite in the project's own ink still shows */
+  .mount--desk::after {
+    content: ""; position: absolute; z-index: -1; left: 0; right: 0; bottom: 0; height: 27%;
+    border-top: var(--rule);
+    background: radial-gradient(circle, var(--pop, var(--spot)) 1.6px, transparent 1.9px) 0 0 / 8px 8px, var(--paper-3);
+  }
+  .mount--desk .mount__frame { place-items: end center; }
+  .mount--desk .mount__frame::before { content: ""; position: absolute; z-index: -1; left: 50%; top: 50%; height: 104%; aspect-ratio: 1; translate: -50% -58%; border: var(--rule); border-radius: 50%; background: var(--paper-3); }
+  .mount__note { position: absolute; right: var(--space-5); top: var(--space-5); --rot: 5deg; white-space: pre-line; text-align: right; color: var(--ink); }
+  @container (max-width: 440px) { .mount__note { right: var(--space-2); top: var(--space-3); font-size: clamp(1rem, 5.2cqi, 1.2rem); } }
+</style>

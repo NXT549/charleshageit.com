@@ -1,0 +1,7 @@
+---
+// Words from the config or a README, where `backticks` mean code.
+interface Props { text: string }
+const parts = Astro.props.text.split(/`([^`]+)`/);
+---
+
+{parts.map((part, i) => (i % 2 ? <code>{part}</code> : part))}

@@ -6,7 +6,7 @@ import config from "../../showcase/config.json";
 import saved from "../../data/github-raw.json";
 
 export interface Facet { slug: string; label: string; count: number }
-export interface Language { name: string; slug: string; color: string }
+export interface Language { name: string; slug: string }
 export interface Step { title: string; text: string; note: string | null }
 export interface Picture { src: string; alt: string; width: number; height: number; pixelArt: boolean }
 export interface Commit { sha: string; shortSha: string; message: string; date: string; url: string | null }
@@ -27,7 +27,6 @@ export interface Project {
   url: string;
   tagline: string;
   blurb: string;
-  highlights: string[];
   does: Step[];
   how: Step[];
   homepage: string | null;

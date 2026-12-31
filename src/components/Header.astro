@@ -1,95 +1,104 @@
 ---
-// The top of every page: a dateline (which issue this is and when it was last printed, from the GitHub
-// data's own timestamp) and the masthead with the site's pages. On phones the pages fold into a menu.
+// The top of every page: a dateline (which issue this is, when it was last printed and in which ink) and the
+// masthead with the contents. The masthead stays at the top as you scroll; on phones, just its row of links does.
 import { getShowcase } from "../lib/showcase";
-import { time } from "../../showcase/render.mjs";
+import { CONTENTS, SITE, type Section } from "../lib/site";
+import Icon from "./Icon.astro";
 import PipIcon from "./PipIcon.astro";
+import Time from "./Time.astro";
 
 interface Props {
-  /** Prefix for the home page's in-page links: "" on the home page, "/" anywhere else. */
-  home?: string;
-  /** The link to mark as the current page: "projects", "workbench", "ascii", "log" or "about". */
-  current?: string;
+  /** The part of the site this page is, or belongs to. */
+  section?: Section;
 }
+const { section } = Astro.props;
 
-const { home = "", current } = Astro.props;
-
-const links = [
-  { key: "projects", label: "Projects", href: `${home}#projects` },
-  { key: "workbench", label: "Workbench", href: `${home}#workbench` },
-  { key: "ascii", label: "Sketchbook", href: "/ascii/" },
-  { key: "log", label: "Log", href: "/log/" },
-  { key: "about", label: "About", href: "/about/" },
-];
-
-// The issue number is the year and month of the last build, in UTC like every other date on the site.
-const data = await getShowcase();
-const printed = data.generatedAt ? new Date(data.generatedAt) : null;
-const issue = printed && !Number.isNaN(printed.getTime())
-  ? `${printed.getUTCFullYear()}.${String(printed.getUTCMonth() + 1).padStart(2, "0")}`
-  : null;
+// The issue is the year and month it was printed. A saved copy of the data doesn't say when that was, so the
+// last change to a project has to do.
+const { generatedAt, user } = await getShowcase();
+const issue = (generatedAt ?? user.lastPushAt)?.slice(0, 7).replace("-", ".");
 ---
 
-<div class="dateline">
+<div class="dateline label">
   <div class="container">
-    <p>
-      {issue && <b>Issue {issue}</b>}
-      <span class="dateline__extra" aria-hidden="true">·</span>
-      <span class="dateline__extra">Fresh off the press</span>
-    </p>
-    <p>
-      {data.generatedAt && <span>printed <Fragment set:html={time(data.generatedAt)} /></span>}
-      <span class="dateline__extra" aria-hidden="true">·</span>
-      <span class="dateline__extra">in <span data-ink-name>cherry</span></span>
-      <i class="dateline__ink dateline__extra" aria-hidden="true"></i>
-    </p>
+    <p>{issue && <b>Issue {issue}</b>}{generatedAt && <span class="dateline__when">Printed <Time iso={generatedAt} /></span>}</p>
+    <button class="label js-only" type="button" data-next-ink>in&nbsp;<b data-ink-name>cherry</b><i class="bean" aria-hidden="true"></i><span class="visually-hidden">: change the ink</span></button>
+    <noscript>in <b>cherry</b></noscript>
   </div>
 </div>
-<header class="site-header">
+<header class="masthead">
   <div class="container">
-    <a class="brand" href={home ? "/" : "#top"}><PipIcon size={36} /><span>Charles's Workshop</span></a>
-    <nav class="nav" aria-label="Main">
-      <ul class="nav__links">
-        {links.map((l) => <li><a href={l.href} aria-current={l.key === current ? "page" : undefined}>{l.label}</a></li>)}
+    <a class="brand" href="/"><PipIcon size={36} />{SITE.name}</a>
+    <nav aria-label="Main">
+      <ul>
+        {Object.entries(CONTENTS).map(([key, { number, label, href }]) => (
+          <li><a href={href} aria-current={key !== section ? undefined : href === Astro.url.pathname ? "page" : "true"}><span class="masthead__no" aria-hidden="true">{number}</span>{label}</a></li>
+        ))}
       </ul>
-      <details class="nav__menu">
-        <summary class="btn btn--ghost btn--sm">Contents<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 6l5 5 5-5" /></svg></summary>
-        <ul class="nav__drawer">
-          {
-            links.map((l, i) => (
-              <li>
-                <a href={l.href} aria-current={l.key === current ? "page" : undefined}>
-                  <span class="nav__num" aria-hidden="true">{String(i + 1).padStart(2, "0")}</span>
-                  {l.label}
-                </a>
-              </li>
-            ))
-          }
-        </ul>
-      </details>
-      <a class="btn btn--primary btn--sm" href="https://github.com/NXT549">
-        <svg viewBox="0 0 16 16" aria-hidden="true" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
-        <span class="nav__gh">GitHub</span>
-      </a>
     </nav>
+    <a class="btn btn--primary btn--sm" href={SITE.githubUrl}><Icon name="github" />GitHub</a>
   </div>
 </header>
 
-<script>
-  // Fold the phone menu away once something in it is picked, or on Escape / a tap elsewhere.
-  const menu = document.querySelector<HTMLDetailsElement>(".nav__menu");
-  if (menu) {
-    menu.addEventListener("click", (e) => {
-      if ((e.target as Element).closest("a")) menu.open = false;
-    });
-    document.addEventListener("keydown", (e) => {
-      if (e.key === "Escape" && menu.open) {
-        menu.open = false;
-        menu.querySelector("summary")?.focus();
-      }
-    });
-    document.addEventListener("click", (e) => {
-      if (menu.open && !menu.contains(e.target as Node)) menu.open = false;
-    });
+<style>
+  .dateline { border-bottom: var(--rule-soft); line-height: 1; }
+  .dateline .container { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); min-height: 34px; }
+  .dateline p { display: flex; gap: var(--space-4); white-space: nowrap; }
+  .dateline b { font-weight: 600; color: var(--ink); }
+  .dateline button { display: inline-flex; align-items: center; gap: 0; padding: 0; min-height: 34px; border: 0; background: none; cursor: pointer; }
+  .dateline .bean { margin-left: var(--space-2); transition: scale var(--dur) var(--ease-bounce); }
+  .dateline button:hover .bean { scale: 1.5; }
+  .dateline button:hover b { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
+  @media (max-width: 560px) { .dateline__when { display: none; } }
+
+  .masthead {
+    position: sticky; top: 0; z-index: 50;
+    background: var(--grain) var(--paper);
+    border-bottom: var(--rule);
   }
-</script>
+  .masthead .container { display: flex; align-items: center; gap: var(--space-4); height: var(--header-h); }
+  .brand {
+    display: flex; align-items: center; gap: 10px; margin-right: auto;
+    font: 800 1.3rem / 1 var(--font-display); letter-spacing: var(--tracking-snug);
+    text-decoration: none; white-space: nowrap;
+  }
+  .brand:hover { background: none; }
+  .brand :global(.pip-icon) { flex: none; transition: transform var(--dur) var(--ease-bounce); }
+  .brand:hover :global(.pip-icon) { transform: translateY(-3px) rotate(-8deg); }
+
+  nav ul { list-style: none; margin: 0; padding: 0; display: flex; gap: 2px; }
+  nav a {
+    display: flex; align-items: baseline; gap: clamp(5px, 0.6vw, 7px); padding: 10px clamp(8px, 1.1vw, 13px); border-radius: var(--radius-full);
+    font: 500 var(--text-sm) / 1 var(--font-sans); text-decoration: none; white-space: nowrap;
+  }
+  .masthead__no { font: 500 var(--text-2xs) / 1 var(--font-mono); color: var(--ink-faint); }
+  nav a:hover { background: var(--ink); color: var(--paper); }
+  nav a:hover .masthead__no { color: var(--on-ink-faint); }
+  nav a[aria-current] { background: var(--spot); color: var(--ink); }
+  nav a[aria-current] .masthead__no { color: inherit; }
+
+  /* How far down the page you are: a line of spot ink along the bottom of the masthead that fills as you scroll.
+     Pure CSS; browsers without scroll timelines just don't draw it. */
+  @supports (animation-timeline: scroll()) {
+    @media (prefers-reduced-motion: no-preference) {
+      .masthead::after {
+        content: ""; position: absolute; left: 0; right: 0; bottom: calc(var(--stroke) * -1 - 3px);
+        height: 4px; background: var(--spot);
+        transform-origin: 0 50%; transform: scaleX(0);
+        animation: scroll-progress linear both; animation-timeline: var(--timeline, scroll(root));
+      }
+    }
+  }
+  @keyframes scroll-progress { to { transform: scaleX(1); } }
+
+  /* Phones: the links get a row of their own, and that row is what stays put (--brand-h scrolls away). */
+  @media (max-width: 760px) {
+    .masthead { --brand-h: 58px; top: calc(var(--brand-h) * -1); }
+    .masthead .container { flex-wrap: wrap; gap: 0; height: auto; }
+    .brand { height: var(--brand-h); }
+    nav { order: 1; width: 100%; border-top: var(--rule-soft); }
+    nav ul { justify-content: space-between; align-items: center; height: var(--header-h); margin-inline: -8px; }
+    nav a { gap: 5px; padding: 9px 8px; }
+  }
+  @media (max-width: 374px) { .masthead__no { display: none; } .brand { font-size: 1.15rem; } }
+</style>

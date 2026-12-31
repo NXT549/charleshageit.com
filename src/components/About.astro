@@ -1,25 +1,36 @@
-<section id="about" class="section container">
-  <header class="section-head">
-    <p class="eyebrow">No. 04 · About</p>
-    <h2><span class="text-pop">About me</span></h2>
-  </header>
-  <div class="letter about">
-    <p class="letter__quote">
-      I describe it, an AI drafts it, and we go back and forth until it <span class="text-pop">feels right.</span>
-    </p>
-    <div class="letter__body">
+---
+// 04: a few words about who makes all this. The longer version is /about/.
+import SectionHead from "./SectionHead.astro";
+import { SITE } from "../lib/site";
+---
+
+<section id="about" class="section container" aria-labelledby="about-title">
+  <SectionHead section="about" id="about-title">Made by <span class="text-pop">Charles.</span></SectionHead>
+  <div class="letter">
+    <p class="letter__quote" data-rise>I describe it, an AI drafts it, and we go back and forth until it <span class="text-pop">feels right.</span></p>
+    <div class="letter__body" data-rise>
       <p>
-        I'm Charles. This site used to be home to <strong>Charles IT</strong>, my old tech-help
-        business. Now it's my workshop: the place I put the things I build for fun.
+        This site used to be home to <strong>Charles IT</strong>, my old tech-help business. Now it's my workshop: the
+        place I put the things I build for fun.
       </p>
       <p>
-        I build most of these by <strong>vibe coding</strong>: I describe what I want, an AI helps write the code,
-        and we go back and forth until it feels right. It's how a hamster ended up with a family tree.
+        It's all <strong>vibe-coded</strong>, which is how a hamster ended up with a family tree. Got an idea, found a bug
+        or just want to say hi? Find me on <a href={SITE.githubUrl}>GitHub</a>.
       </p>
-      <p>I draw in plain text too: Pip one character at a time, and a <a href="/ascii/">whole sketchbook</a> of ASCII art.</p>
-      <p>Got an idea, found a bug, or just want to say hi? Find me on <a href="https://github.com/NXT549">GitHub</a>.</p>
-      <p><a href="/about/">More about me, and how a thing gets made here →</a></p>
-      <span class="hand">— Charles</span>
+      <div class="letter__end">
+        <a class="btn btn--primary" href="/about/">More about me</a>
+        <span class="hand">— Charles</span>
+      </div>
     </div>
   </div>
 </section>
+
+<style>
+  .letter { display: grid; gap: var(--space-6) var(--space-8); align-items: start; }
+  @media (min-width: 900px) { .letter { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .letter__quote { font: italic 800 clamp(1.8rem, 1.2rem + 2.4vw, 3rem) / 1.08 var(--font-display); letter-spacing: var(--tracking-snug); text-wrap: balance; }
+  .letter__body { display: grid; gap: var(--space-4); max-width: 58ch; font-size: var(--text-lg); color: var(--ink-soft); }
+  .letter__body strong { color: var(--ink); font-weight: 650; }
+  .letter__end { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-4); margin-top: var(--space-2); }
+  .letter__end .hand { --rot: -4deg; font-size: 2rem; }
+</style>
