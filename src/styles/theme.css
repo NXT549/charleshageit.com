@@ -72,7 +72,7 @@ a:hover { background-color: var(--spot); color: var(--ink); text-decoration-colo
 .container { width: 100%; max-width: var(--container); margin-inline: auto; padding-inline: var(--gutter); }
 @media (min-width: 640px) { :root { --gutter: 28px; } }
 /* on phones only the row of links stays at the top (src/components/Header.astro) */
-@media (max-width: 760px) { :root { --header-h: 46px; } }
+@media (max-width: 760px) { :root { --header-h: 2.875rem; } }
 .section { --above: var(--space-10); padding-top: var(--above); scroll-margin-top: calc(var(--space-4) - var(--above)); }
 @media (max-width: 640px) { .section { --above: var(--space-9); } }
 
@@ -287,8 +287,8 @@ a.tag:hover, a.tag[aria-current="true"] { color: var(--paper); background: var(-
    scrolls (pure CSS, and still where that isn't supported); the words don't. A timeline goes through var() so the
    minifier can't fold it into the animation shorthand, which browsers reject. */
 .burst {
-  position: relative; display: grid; place-items: center; width: 124px; aspect-ratio: 1;
-  font: 700 var(--text-2xs) / 1.15 var(--font-mono); letter-spacing: 0.08em; text-transform: uppercase; text-align: center;
+  position: relative; display: grid; place-items: center; width: min(7.75rem, 32vw); aspect-ratio: 1;
+  font: 700 min(var(--text-2xs), 3.2vw) / 1.15 var(--font-mono); letter-spacing: 0.08em; text-transform: uppercase; text-align: center;
   color: var(--ink);
 }
 /* die-cut, with a paper edge, so it shows up on ink of its own colour too */
@@ -298,7 +298,7 @@ a.tag:hover, a.tag[aria-current="true"] { color: var(--paper); background: var(-
 }
 .burst::after { inset: 4px; background: var(--spot); }
 .burst > * { position: relative; z-index: 1; rotate: -10deg; }
-.burst b { display: block; font: italic 800 1.9rem / 0.9 var(--font-display); letter-spacing: -0.02em; text-transform: none; }
+.burst b { display: block; font: italic 800 min(1.9rem, 8.8vw) / 0.9 var(--font-display); letter-spacing: -0.02em; text-transform: none; }
 @supports (animation-timeline: scroll()) {
   @media (prefers-reduced-motion: no-preference) {
     .burst::before, .burst::after { animation: burst-turn linear both; animation-timeline: var(--timeline, scroll(root)); }
@@ -360,7 +360,18 @@ kbd {
   }
   .glow:hover, .glow:focus-within, .btn:hover { translate: none; }
 }
+/* On paper: in its own inks, without the parts you'd press, and nothing cut in half by the end of a sheet. */
 @media print {
-  .is-waiting { opacity: 1; }
+  *, *::before, *::after { animation: none !important; print-color-adjust: exact; }
   body { background: none; }
+  .is-waiting { opacity: 1; }
+  .js-only, nav, footer { display: none !important; }
+  li, figure, .glow, .terminal { break-inside: avoid; }
+  h2, h3 { break-after: avoid; }
+}
+/* High contrast mode replaces every colour, so what only a colour said gets a line round it instead. */
+@media (forced-colors: active) {
+  h1, h2 { line-height: 1.2; }  /* text comes with a backing, which would cut into the line above */
+  .bean, [data-ink] { forced-color-adjust: none; }
+  .terminal, .ink-block, [aria-current], [aria-pressed="true"] { outline: 2px solid; }
 }

@@ -20,7 +20,7 @@ const made = (p: Project) => [
     On the <span class="text-pop">workbench.</span>
     {generatedAt && <Fragment slot="aside">synced with GitHub <Time iso={generatedAt} /></Fragment>}
   </SectionHead>
-  <p class="bench__status"><span data-filter-status aria-live="polite">Every project, most recently touched first. Pick a tag to narrow it down.</span> <button class="btn btn--sm" type="button" data-filter-reset hidden>Show everything</button></p>
+  <p class="bench__status"><span data-filter-status aria-live="polite">Every project, most recently touched first.<span class="js-only"> Pick a tag to narrow it down.</span></span> <button class="btn btn--sm" type="button" data-filter-reset hidden>Show everything</button></p>
   <ol class="bench">
     {repos.map((p) => (
       <li data-row data-language={p.language?.slug} data-framework={p.frameworks.map((f) => f.slug).join(" ")} data-topic={p.topics.join(" ")}>

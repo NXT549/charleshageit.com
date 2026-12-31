@@ -4,6 +4,7 @@
 // dispatching a "pip" event on window, see src/scripts/shell.ts. His flavour is remembered between
 // visits, and the browser tab's icon changes to match. The button sends him off for a nap, and any poke
 // wakes him up. He also stops while he's off screen.
+import PipIcon from "./PipIcon.astro";
 import SPRITES from "./pip-sprites.js";
 
 interface Props {
@@ -20,8 +21,9 @@ const flavours = Object.keys(SPRITES.flavors);
 <div class="stage">
   <p class="label stage__label">{label}<button class="tag js-only" type="button" aria-pressed="false" data-nap>nap</button></p>
   <p class="hand stage__hint js-only" aria-hidden="true">{hint}<svg viewBox="0 0 46 30"><path d="M42 3 C 32 8, 22 20, 6 26 M6 26 l9 -1 M6 26 l4 -8" /></svg></p>
-  <canvas id="pip" width="32" height="19" tabindex="0" role="button" aria-label="Pip, a pixel-art jellybean. Click to change his flavour, and the ink this site is printed in." data-flavours={flavours.join(" ")}></canvas>
+  <canvas id="pip" class="js-only" width="32" height="19" tabindex="0" role="button" aria-label="Pip, a pixel-art jellybean. Click to change his flavour, and the ink this site is printed in." data-flavours={flavours.join(" ")}></canvas>
   <p class="stage__bubble" aria-live="polite"></p>
+  <noscript><div class="stage__still"><PipIcon size={128} /></div></noscript>
 </div>
 
 <script>
@@ -224,6 +226,7 @@ const flavours = Object.keys(SPRITES.flavors);
   }
   canvas { position: absolute; z-index: 1; left: 0; bottom: 18px; width: 128px; height: 76px; image-rendering: pixelated; cursor: pointer; touch-action: manipulation; }
   canvas:focus-visible { outline-offset: 6px; }
+  .stage__still { position: absolute; left: 40px; bottom: 18px; height: 76px; overflow: hidden; }  /* the canvas's own box: the sprite has empty rows under his feet */
   .stage__bubble {
     position: absolute; z-index: 2; bottom: 100px; width: max-content; max-width: 100%; transform: translateX(-50%) rotate(-3deg);
     padding: 2px 14px 4px; border: var(--rule); border-radius: var(--radius); background: var(--paper-3);
@@ -231,4 +234,5 @@ const flavours = Object.keys(SPRITES.flavors);
     opacity: 0; transition: opacity var(--dur); pointer-events: none;
   }
   .stage__bubble:global(.show) { opacity: 1; }
+  @media print { .stage { display: none; } }
 </style>

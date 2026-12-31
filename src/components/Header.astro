@@ -42,7 +42,7 @@ const { generatedAt } = await getShowcase();
 <style>
   /* All of it sticks, hung above the top of the window by as much as should scroll away (--hang). */
   header {
-    --dateline-h: 36px; --hang: var(--dateline-h);
+    --dateline-h: 2.25rem; --hang: var(--dateline-h);
     position: sticky; top: calc(var(--hang) * -1); z-index: 50;
     background: var(--grain) var(--paper);
     border-bottom: var(--rule);
@@ -52,7 +52,7 @@ const { generatedAt } = await getShowcase();
   header:has(:focus-visible) { top: 0; }
 
   .dateline { height: var(--dateline-h); border-bottom: var(--rule-soft); line-height: 1; }
-  .dateline .container { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); height: 100%; }
+  .dateline .container { display: flex; flex-wrap: wrap; align-items: center; align-content: center; justify-content: space-between; column-gap: var(--space-4); height: 100%; }
   .dateline p { display: flex; gap: var(--space-4); white-space: nowrap; }
   .dateline b { font-weight: 600; color: var(--ink); }
   .dateline button { display: inline-flex; align-items: center; margin-right: -8px; padding: 0 8px; min-height: 34px; border: 0; background: none; cursor: pointer; }
@@ -99,11 +99,11 @@ const { generatedAt } = await getShowcase();
 
   /* Phones: the links get a row of their own, and that row is all that stays. */
   @media (max-width: 760px) {
-    header { --brand-h: 58px; --hang: calc(var(--dateline-h) + var(--brand-h)); }
+    header { --brand-h: 3.625rem; --hang: calc(var(--dateline-h) + var(--brand-h)); }
     .masthead .container { flex-wrap: wrap; gap: 0; height: auto; }
-    .brand { height: var(--brand-h); }
+    .brand { min-height: var(--brand-h); white-space: normal; }
     nav { order: 1; width: 100%; border-top: var(--rule-soft); }
-    nav ul { justify-content: space-between; align-items: center; height: var(--header-h); margin-inline: -8px; }
+    nav ul { flex-wrap: wrap; justify-content: space-between; align-items: center; min-height: var(--header-h); margin-inline: -8px; }
     nav a { gap: 5px; padding: 9px 8px; }
   }
   @media (max-width: 374px) { .masthead__no { display: none; } .brand { font-size: 1.15rem; } }

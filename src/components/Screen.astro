@@ -37,6 +37,6 @@ const { title, shell = false } = Astro.props;
   .burst { position: absolute; z-index: 2; right: -14px; bottom: -34px; }
   @media (max-width: 560px) {
     .terminal { rotate: -0.8deg; }
-    .burst { width: 104px; right: -6px; bottom: -44px; }
+    .burst { width: min(6.5rem, 29vw); right: -6px; bottom: -44px; }
   }
 </style>
