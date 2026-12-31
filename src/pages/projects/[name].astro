@@ -18,6 +18,7 @@ import Steps from "../../components/Steps.astro";
 import Time from "../../components/Time.astro";
 import { getPiece } from "../../lib/ascii";
 import { date, plural } from "../../lib/format";
+import { describe, projectSchema } from "../../lib/seo";
 import { getCatalogue, plate, projectPath, type Project } from "../../lib/showcase";
 import { SITE } from "../../lib/site";
 
@@ -41,7 +42,8 @@ const pop = (project: Project) => (project.pop ? `--pop: var(--${project.pop})` 
 
 <Page
   title={`${p.title} · ${SITE.name}`}
-  description={p.tagline || `${p.title}, one of the little things in Charles's workshop.`}
+  description={describe(p)}
+  schema={projectSchema(p)}
   section="projects"
   sheet={`Page ${plate(p)}`}
   image={`/og/projects/${p.name}.png`}

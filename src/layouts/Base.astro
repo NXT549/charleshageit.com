@@ -8,7 +8,7 @@ import frauncesItalic from "../fonts/Fraunces-DisplayItalic.woff2?url";
 import geist from "../fonts/Geist-Variable.woff2?url";
 import SPRITES from "../components/pip-sprites.js";
 import { jsonForScript } from "../lib/format";
-import { SITE } from "../lib/site";
+import { SITE, absolute } from "../lib/site";
 import { token } from "../lib/tokens";
 
 export interface Props {
@@ -32,8 +32,7 @@ const {
   schema = [],
 } = Astro.props;
 
-const url = (path: string) => new URL(path, Astro.site).href;
-const canonical = hasCanonical ? url(Astro.url.pathname) : null;
+const canonical = hasCanonical ? absolute(Astro.url.pathname) : null;
 
 // Pip's own colours for each flavour, as CSS variables, for the little SVG Pips (src/components/PipIcon.astro).
 // Cherry is their fallback, so it needs no rule.
@@ -47,14 +46,14 @@ const jsonLd = {
   "@graph": [
     {
       "@type": "WebSite",
-      "@id": url("/#website"),
-      url: url("/"),
+      "@id": absolute("/#website"),
+      url: absolute("/"),
       name: SITE.name,
       description: SITE.description,
       inLanguage: SITE.lang,
-      author: { "@id": url("/#me") },
+      author: { "@id": absolute("/#me") },
     },
-    { "@type": "Person", "@id": url("/#me"), name: SITE.author, url: url("/"), sameAs: [SITE.githubUrl] },
+    { "@type": "Person", "@id": absolute("/#me"), name: SITE.author, url: absolute("/"), sameAs: [SITE.githubUrl] },
     ...schema,
   ],
 };
@@ -82,7 +81,7 @@ const jsonLd = {
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     {canonical && <meta property="og:url" content={canonical} />}
-    <meta property="og:image" content={url(image)} />
+    <meta property="og:image" content={absolute(image)} />
     <meta property="og:image:type" content="image/png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
@@ -90,7 +89,7 @@ const jsonLd = {
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content={title} />
     <meta name="twitter:description" content={description} />
-    <meta name="twitter:image" content={url(image)} />
+    <meta name="twitter:image" content={absolute(image)} />
     <meta name="twitter:image:alt" content={imageAlt} />
 
     <script type="application/ld+json" is:inline set:html={jsonForScript(jsonLd)} />

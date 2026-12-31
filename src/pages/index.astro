@@ -6,9 +6,11 @@ import Projects from "../components/Projects.astro";
 import Sketchbook from "../components/Sketchbook.astro";
 import Workbench from "../components/Workbench.astro";
 import About from "../components/About.astro";
+import { listSchema } from "../lib/seo";
+import { getCatalogue } from "../lib/showcase";
 ---
 
-<Page>
+<Page schema={[listSchema(await getCatalogue())]}>
   <Hero />
   <Projects />
   <Sketchbook />

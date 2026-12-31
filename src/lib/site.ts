@@ -12,6 +12,9 @@ export const SITE = {
   repoUrl: "https://github.com/NXT549/charleshageit.com",
 } as const;
 
+/** A path on this site, as a whole address. */
+export const absolute = (path: string) => new URL(path, `https://${SITE.domain}`).href;
+
 /**
  * The contents page: what's here, in order. The menu, the home page's sections, the footer and the social
  * cards all print these numbers, so a number means the same thing everywhere. Projects are P-01 onward

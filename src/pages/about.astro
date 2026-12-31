@@ -6,7 +6,7 @@ import SectionHead from "../components/SectionHead.astro";
 import Steps from "../components/Steps.astro";
 import Time from "../components/Time.astro";
 import { getShowcase, projectPath } from "../lib/showcase";
-import { SITE } from "../lib/site";
+import { SITE, absolute } from "../lib/site";
 
 const { repos, facets } = await getShowcase();
 const [latest] = repos;
@@ -37,6 +37,7 @@ const made = [
   title={`About · ${SITE.name}`}
   description="Who Charles is, how the little things in the workshop get vibe-coded, and what's on the bench right now."
   section="about"
+  schema={[{ "@type": "ProfilePage", url: absolute("/about/"), mainEntity: { "@id": absolute("/#me") } }]}
   image="/og/about.png"
   imageAlt="About Charles: a printed card with Pip standing on a disc of cherry ink."
 >
