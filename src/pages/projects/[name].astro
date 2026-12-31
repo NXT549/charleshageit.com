@@ -6,7 +6,7 @@ import Page from "../../layouts/Page.astro";
 import Pip from "../../components/Pip.astro";
 import AsciiFigure from "../../components/AsciiFigure.astro";
 import { getPiece } from "../../lib/ascii";
-import { getShowcase, type Repo } from "../../lib/showcase";
+import { getCatalogue, plate, type Project } from "../../lib/showcase";
 import { renderReadme } from "../../lib/readme";
 import {
   cloneButton,
@@ -17,7 +17,6 @@ import {
   releaseTag,
   richText,
   safeUrl,
-  splitBlurb,
   stats,
   statusBadge,
   tagList,
@@ -27,53 +26,22 @@ import { SITE } from "../../lib/site";
 import "../../styles/prose.css";
 
 export async function getStaticPaths() {
-  const data = await getShowcase();
-  // Featured projects first, in their spotlight order, then the rest by last push: the plate numbers.
-  const order = [...data.featured, ...data.repos.filter((r) => !r.featured).map((r) => r.name)];
-  const repos = order.map((n) => data.repos.find((r) => r.name === n)!);
-  return repos.map((repo, i) => ({
+  const projects = await getCatalogue();
+  return projects.map((repo, i) => ({
     params: { name: repo.name },
-    props: { repo, index: i, prev: repos[i - 1] ?? null, next: repos[i + 1] ?? null },
+    props: { repo, prev: projects[i - 1] ?? null, next: projects[i + 1] ?? null },
   }));
 }
 
-interface Commit { sha: string; shortSha?: string; message: string; date: string; url: string }
-interface Release { tag: string; name: string; date: string | null; url: string; prerelease?: boolean }
-interface Download { label: string; url: string; name?: string }
-interface Props { repo: Repo; index: number; prev: Repo | null; next: Repo | null }
+interface Props { repo: Project; prev: Project | null; next: Project | null }
 
-const { repo, index, prev, next } = Astro.props;
-const sheet = `P-${String(index + 1).padStart(2, "0")}`;
-
-const r = repo as Repo & {
-  fullName: string;
-  blurb: string | null;
-  highlights: string[];
-  embed: string | null;
-  image: { src: string; alt: string; width: number | null; height: number | null; pixelArt: boolean } | null;
-  scene: string | null;
-  note: string | null;
-  does: { title: string; text: string }[];
-  how: { title: string; text: string; note: string | null }[];
-  status: string | null;
-  forks: number;
-  createdAt: string | null;
-  languages: { name: string; slug: string; color: string | null; share: number }[];
-  commits: Commit[];
-  releases: Release[];
-  release: { tag: string; downloads: Download[] } | null;
-  readme: string | null;
-  /** A piece from the sketchbook (src/lib/ascii.ts) drawn on this sheet, by its id. */
-  ascii: string | null;
-};
-
-const [tagline, blurb] = splitBlurb(r.blurb || r.description || "");
+const { repo: r, prev, next } = Astro.props;
+const sheet = plate(r);
+const { tagline, blurb } = r;
 const repoUrl = safeUrl(r.url);
 const live = safeUrl(r.homepage);
 const embed = safeUrl(r.embed);
-// Card images are page-relative ("./img/x.webp") for the home page; from here they need the site root.
-const src = r.image ? safeUrl(r.image.src) : null;
-const img = src && !/^https?:/i.test(src) ? src.replace(/^\.?\/?/, "/") : src;
+const img = r.image?.src;
 // Pip's own sheet gets the real Pip, walking about (his blurb says he's "up the top").
 const livePip = r.name === "pip";
 const art = await getPiece(r.ascii);
@@ -93,7 +61,7 @@ const date = (iso: string | null | undefined) => (iso ? fmt.format(new Date(iso)
 
 const spec = [
   ["Language", r.language?.name ?? "—"],
-  ["Frameworks", r.frameworks.length ? r.frameworks.join(", ") : "—"],
+  ["Frameworks", r.frameworks.length ? r.frameworks.map((f) => f.label).join(", ") : "—"],
   ["Latest release", r.releases[0]?.tag ?? "none yet"],
   ["Started", date(r.createdAt)],
   ["Last push", date(r.pushedAt)],
@@ -273,7 +241,7 @@ const description = tagline || `${r.title}, one of the little things in Charles'
               {r.releases.slice(0, 6).map((rel) => (
                 <li>
                   <a href={safeUrl(rel.url) ?? undefined}>{rel.tag}</a>
-                  {rel.name && rel.name !== rel.tag && rel.name.replace(/^v/, "") !== rel.tag.replace(/^v/, "") && <span class="proj-list__msg">{rel.name}</span>}
+                  {rel.name && <span class="proj-list__msg">{rel.name}</span>}
                   {rel.date && <Fragment set:html={time(rel.date)} />}
                 </li>
               ))}
@@ -289,7 +257,7 @@ const description = tagline || `${r.title}, one of the little things in Charles'
             <ol class="proj-list">
               {r.commits.slice(0, 8).map((c) => (
                 <li>
-                  <a href={safeUrl(c.url) ?? undefined}><code>{c.shortSha ?? c.sha.slice(0, 7)}</code></a>
+                  <a href={safeUrl(c.url) ?? undefined}><code>{c.shortSha}</code></a>
                   <span class="proj-list__msg">{c.message}</span>
                   <Fragment set:html={time(c.date)} />
                 </li>

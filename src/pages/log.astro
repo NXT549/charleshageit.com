@@ -2,12 +2,10 @@
 // The workshop log: every recent commit, release and new project across the workbench, newest first,
 // grouped by month like pages in a notebook. Built from the GitHub data at every deploy.
 import Page from "../layouts/Page.astro";
-import { getShowcase } from "../lib/showcase";
-import { esc, icon, iconSprite, projectPath, safeUrl } from "../../showcase/render.mjs";
+import { getShowcase, projectPath, type Commit, type Release } from "../lib/showcase";
+import { esc, icon, iconSprite, safeUrl } from "../../showcase/render.mjs";
 import { SITE } from "../lib/site";
 
-interface Commit { sha: string; shortSha?: string; message: string; date: string; url: string }
-interface Release { tag: string; name: string; date: string | null; url: string; prerelease?: boolean }
 type Entry =
   | { kind: "commit"; date: string; repo: string; title: string; href: string; c: Commit }
   | { kind: "release"; date: string; repo: string; title: string; href: string; r: Release }
@@ -15,11 +13,11 @@ type Entry =
 
 const data = await getShowcase();
 const entries: Entry[] = [];
-for (const repo of data.repos as (typeof data.repos[number] & { commits?: Commit[]; releases?: Release[]; createdAt?: string })[]) {
+for (const repo of data.repos) {
   const base = { repo: repo.name, title: repo.title, href: projectPath(repo) };
-  for (const c of repo.commits ?? []) if (c.date) entries.push({ kind: "commit", date: c.date, c, ...base });
-  for (const r of repo.releases ?? []) if (r.date) entries.push({ kind: "release", date: r.date, r, ...base });
-  if (repo.createdAt) entries.push({ kind: "start", date: repo.createdAt, ...base });
+  for (const c of repo.commits) entries.push({ kind: "commit", date: c.date, c, ...base });
+  for (const r of repo.releases) entries.push({ kind: "release", date: r.date, r, ...base });
+  entries.push({ kind: "start", date: repo.createdAt, ...base });
 }
 entries.sort((a, b) => b.date.localeCompare(a.date));
 const shown = entries.slice(0, 120);
@@ -68,7 +66,7 @@ const tally = [
                   <a class="tag log-entry__repo" href={e.href}>{e.repo}</a>
                   {e.kind === "commit" && (
                     <p class="log-entry__text">
-                      <a class="log-entry__sha" href={safeUrl(e.c.url) ?? undefined}><code>{e.c.shortSha ?? e.c.sha.slice(0, 7)}</code></a>
+                      <a class="log-entry__sha" href={safeUrl(e.c.url) ?? undefined}><code>{e.c.shortSha}</code></a>
                       {e.c.message}
                     </p>
                   )}
@@ -76,7 +74,7 @@ const tally = [
                     <p class="log-entry__text">
                       <span class="badge badge--info log-entry__stamp">Released</span>
                       <a href={safeUrl(e.r.url) ?? undefined} set:html={`${icon("tag")}${esc(e.r.tag)}`} />
-                      {e.r.name && e.r.name.replace(/^v/i, "") !== e.r.tag.replace(/^v/i, "") && <span class="log-entry__name">“{e.r.name}”</span>}
+                      {e.r.name && <span class="log-entry__name">“{e.r.name}”</span>}
                     </p>
                   )}
                   {e.kind === "start" && (

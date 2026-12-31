@@ -1,16 +1,15 @@
 ---
 import Pip from "./Pip.astro";
 import StatusBadge from "./StatusBadge.astro";
-import { getShowcase } from "../lib/showcase";
+import { getCatalogue, getShowcase } from "../lib/showcase";
 import type { ShellData } from "../scripts/shell";
 
 const data = await getShowcase();
-const byName = new Map(data.repos.map((r) => [r.name, r]));
-// The featured repos, in the order showcase/config.json lists them: the hero's jump-links.
-const top = data.featured.map((name) => byName.get(name)).filter((r) => r !== undefined);
+const projects = await getCatalogue();
+// The featured ones are the hero's jump-links.
+const top = projects.filter((r) => r.featured);
 
 // What the terminal knows about: every project on the page, featured ones first (src/scripts/shell.ts).
-const firstSentence = (text: unknown) => /^(.+?[.!?])(\s|$)/.exec(String(text ?? "").trim())?.[1] ?? String(text ?? "").trim();
 const shell: ShellData = {
   github: data.user.url,
   // What `neofetch` prints about the workshop.
@@ -18,14 +17,14 @@ const shell: ShellData = {
     shipped: data.repos.filter((r) => r.status === "done").length,
     languages: data.facets.languages.slice(0, 3).map((f) => f.label),
   },
-  projects: [...top, ...data.repos.filter((r) => !r.featured)].map((r) => ({
+  projects: projects.map((r) => ({
     name: r.name,
     title: r.title,
-    tagline: firstSentence(r.blurb || r.description),
+    tagline: r.tagline,
     url: r.url,
     live: r.homepage,
     featured: r.featured,
-    downloads: ((r.release as { downloads?: { label: string }[] } | null)?.downloads ?? []).map((d) => d.label),
+    downloads: (r.release?.downloads ?? []).map((d) => d.label),
   })),
 };
 // What the workshop makes, for the ticker under the hero.

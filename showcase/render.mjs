@@ -69,9 +69,8 @@ function dataAttrs(repo) {
   return [
     `data-repo="${esc(repo.name)}"`,
     `data-language="${esc(repo.language ? repo.language.slug : "")}"`,
-    `data-frameworks="${esc(repo.frameworks.join(" "))}"`,
+    `data-frameworks="${esc(repo.frameworks.map((f) => f.slug).join(" "))}"`,
     `data-topics="${esc(repo.topics.join(" "))}"`,
-    `data-tags="${esc(repo.tags.join(" "))}"`,
     `data-stars="${repo.stars}"`,
     `data-pushed="${esc(repo.pushedAt || "")}"`,
   ].join(" ");
@@ -106,30 +105,22 @@ function languageChip(lang) {
   return `<span class="repo-lang"><i style="--lang:${esc(lang.color)}"></i>${esc(lang.name)}</span>`;
 }
 
-/** The tag, plus the release's name when it says more than the version: v1.9.1 "Welcome Mat". */
-function releaseLabel(r) {
-  const version = String(r.tag).replace(/^v/i, "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const extra = String(r.name || "")
-    .replace(new RegExp(`^v?${version}`, "i"), "")
-    .replace(/^[\s:–—-]+/, "")
-    .trim();
-  return extra && extra.toLowerCase() !== String(r.tag).toLowerCase() ? `${r.tag} "${extra}"` : r.tag;
-}
+const releaseLabel = (r) => (r.name ? `${r.tag} "${r.name}"` : r.tag);
 
 export function releaseTag(repo, { named = false } = {}) {
   const r = repo.release;
   if (!r) return "";
   const url = safeUrl(r.url);
   const label = `${icon("tag")}${esc(named ? releaseLabel(r) : r.tag)}`;
-  const attrs = `class="tag tag--accent repo-release" data-released="${esc(r.date || "")}" title="Latest release${r.name && r.name !== r.tag ? `: ${esc(r.name)}` : ""}"`;
+  const attrs = `class="tag tag--accent repo-release" data-released="${esc(r.date || "")}" title="Latest release"`;
   return url ? `<a ${attrs} href="${esc(url)}">${label}</a>` : `<span ${attrs}>${label}</span>`;
 }
 
 export function tagList(repo, max = 8) {
   const items = [
-    ...repo.frameworks.map((f) => `<li class="tag tag--accent-2" data-facet="framework" data-value="${esc(f)}">${esc(f)}</li>`),
+    ...repo.frameworks.map((f) => `<li class="tag tag--accent-2" data-facet="framework" data-value="${esc(f.slug)}">${esc(f.label)}</li>`),
     ...repo.topics
-      .filter((t) => !repo.frameworks.includes(t))
+      .filter((t) => !repo.frameworks.some((f) => f.slug === t))
       .map((t) => `<li class="tag" data-facet="topic" data-value="${esc(t)}">#${esc(t)}</li>`),
   ].slice(0, max);
   return items.length ? `<ul class="repo-tags" aria-label="Tags">${items.join("")}</ul>` : "";
@@ -149,7 +140,7 @@ export function stats(repo) {
 }
 
 function commitLine(repo) {
-  const c = repo.latestCommit;
+  const c = repo.commits[0];
   if (!c) return repo.pushedAt ? `<p class="repo-commit">${icon("commit")}<span>pushed ${time(repo.pushedAt)}</span></p>` : "";
   const url = safeUrl(c.url);
   const sha = `<code>${esc(c.shortSha || String(c.sha).slice(0, 7))}</code>`;
@@ -166,29 +157,16 @@ export function cloneButton(repo) {
 }
 
 export function liveLabel(repo) {
-  return repo.status === "wip" || /game|play/i.test(repo.topics.join(" ")) ? "Play in your browser" : "Live preview";
-}
-
-/** "First sentence. The rest." -> the first sentence as a bold tagline, the rest as the paragraph under it. */
-export function splitBlurb(text) {
-  const m = /^(.+?[.!?])\s+(\S[\s\S]*)$/.exec(String(text || "").trim());
-  return m ? [m[1], m[2]] : [String(text || "").trim(), ""];
+  return repo.playable ? "Play in your browser" : "Visit the website";
 }
 
 // ------------------------------------------------------------------ spotlight
-
-/** True when a README excerpt just restates the blurb above it. */
-function repeats(excerpt, blurb) {
-  const norm = (t) => String(t || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
-  const head = norm(excerpt).slice(0, 48);
-  return head.length > 0 && norm(blurb).includes(head);
-}
 
 function spotlightCard(repo, index) {
   const repoUrl = safeUrl(repo.url);
   const live = safeUrl(repo.homepage);
   const embed = safeUrl(repo.embed);
-  const img = repo.image && safeUrl(repo.image.src);
+  const img = repo.image && repo.image.src;
   const media = img
     ? `<img class="spotlight__shot${repo.image.pixelArt ? " spotlight__shot--pixel" : ""}" src="${esc(img)}" alt="${esc(repo.image.alt)}"${repo.image.width ? ` width="${repo.image.width}"` : ""}${
         repo.image.height ? ` height="${repo.image.height}"` : ""
@@ -214,17 +192,7 @@ function spotlightCard(repo, index) {
     cloneButton(repo),
   ].filter(Boolean);
 
-  const readme = repo.readmeExcerpt && !repeats(repo.readmeExcerpt, repo.blurb || repo.description)
-    ? `<figure class="terminal spotlight__readme">
-          <figcaption class="terminal__bar"><span class="terminal__dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="terminal__title">README.md</span></figcaption>
-          <div class="terminal__body">
-            <p class="terminal__line" aria-hidden="true"><span class="prompt">$</span> head README.md</p>
-            <p class="terminal__line terminal__out">${richText(repo.readmeExcerpt)}</p>
-          </div>
-        </figure>`
-    : "";
-
-  const [tagline, blurb] = splitBlurb(repo.blurb || repo.description);
+  const { tagline, blurb } = repo;
   // The plate number, printed big in the corner: 01, 02, 03 in spotlight order.
   const plate = `<span class="spotlight__no" aria-hidden="true">${String(index + 1).padStart(2, "0")}</span>`;
   const note = repo.note ? `<span class="hand spotlight__note">${esc(repo.note).replace(/\n/g, "<br />")}</span>` : "";
@@ -247,7 +215,6 @@ function spotlightCard(repo, index) {
         <h3 class="spotlight__title"><a href="${esc(projectPath(repo))}">${esc(repo.title)}</a></h3>
         ${tagline ? `<p class="spotlight__tagline">${richText(tagline)}</p>` : ""}
         ${blurb ? `<p class="spotlight__blurb">${richText(blurb)}</p>` : ""}
-        ${readme}
         ${highlights}
         <div class="repo-meta">${stats(repo)}${releaseTag(repo, { named: true })}</div>
         ${commitLine(repo)}
@@ -271,7 +238,7 @@ export function renderSpotlight(data) {
 function repoCard(repo) {
   const repoUrl = safeUrl(repo.url);
   const live = safeUrl(repo.homepage);
-  const desc = repo.description || "A new thing. No description yet!";
+  const desc = repo.tagline || "A new thing. No description yet!";
   return `
       <article class="repo-card glass glow" ${dataAttrs(repo)}${popStyle(repo)}>
         <header class="repo-card__head">
@@ -302,24 +269,4 @@ export function renderRepoGrid(data) {
     ${synced}
     <a class="showcase-more" href="${esc(profile)}?tab=repositories"><span class="hand">+ more soon</span><span>see it all on GitHub</span></a>
   </div>`;
-}
-
-// ------------------------------------------------------------------ injection
-
-/**
- * Replace the content between <!-- showcase:NAME:start --> and <!-- showcase:NAME:end -->.
- * Throws if a marker pair is missing so a broken merge can't silently drop the showcase.
- */
-export function inject(html, name, content) {
-  const start = `<!-- showcase:${name}:start -->`;
-  const end = `<!-- showcase:${name}:end -->`;
-  const i = html.indexOf(start);
-  const j = html.indexOf(end);
-  if (i === -1 || j === -1 || j < i) throw new Error(`index.html is missing the ${start} … ${end} markers`);
-  const indent = (html.slice(0, i).match(/[ \t]*$/) || [""])[0];
-  return html.slice(0, i + start.length) + "\n" + content.trim().replace(/^/gm, indent) + "\n" + indent + html.slice(j);
-}
-
-export function renderInto(html, data) {
-  return inject(inject(html, "spotlight", renderSpotlight(data)), "repos", renderRepoGrid(data));
 }

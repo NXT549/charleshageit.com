@@ -1,5 +1,5 @@
-// Small pure helpers: slugs, language colours, framework detection,
-// README excerpts and release download buttons. No network, no side effects.
+// Small pure helpers for reading GitHub's data: slugs, safe URLs, language colours, framework
+// detection, README excerpts and release download buttons. No network, no side effects.
 
 export function slugify(value) {
   return String(value || "")
@@ -8,6 +8,27 @@ export function slugify(value) {
     .replace(/#/g, "sharp")
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
+}
+
+/** An http(s) URL, or null. Nothing else (javascript:, data:, ...) makes it into a link. */
+export function httpUrl(value) {
+  const s = String(value ?? "").trim();
+  return /^https?:\/\//i.test(s) ? s : null;
+}
+
+/** A file in public/ ("./img/a.webp", "img/a.webp" or "/img/a.webp") as a path from the site's root, or an http(s) URL. */
+export function assetUrl(value) {
+  const s = String(value ?? "").trim();
+  if (httpUrl(s)) return s;
+  const path = s.replace(/^\.?\//, "");
+  return /^[\w-][\w./-]*$/.test(path) && !path.includes("..") ? `/${path}` : null;
+}
+
+/** "First sentence. The rest." -> ["First sentence.", "The rest."] */
+export function splitBlurb(value) {
+  const s = String(value ?? "").trim();
+  const m = /^(.+?[.!?])\s+(\S[\s\S]*)$/.exec(s);
+  return m ? [m[1], m[2]] : [s, ""];
 }
 
 // GitHub Linguist colours, for the REST fallback (GraphQL hands us these directly).
@@ -227,9 +248,34 @@ export function releaseDownloads(assets = [], { expected = [], releaseUrl = null
   return out;
 }
 
-/** "Merge pull request #13 from owner/branch" says nothing; use the PR title from the body instead. */
+/**
+ * A commit's headline, in full. GitHub cuts long ones with an ellipsis and carries on in the body, and
+ * "Merge pull request #13 from owner/branch" says nothing, so that one becomes the pull request's title.
+ */
 export function commitHeadline(headline, body) {
-  const m = /^Merge pull request #(\d+) from \S+$/.exec(String(headline || "").trim());
-  const title = String(body || "").split("\n").map((l) => l.trim()).find(Boolean);
-  return m && title ? `${title} (#${m[1]})` : headline;
+  const head = String(headline || "").trim();
+  const lines = String(body || "").split("\n").map((l) => l.trim());
+  if (head.endsWith("…") && lines[0].startsWith("…")) return head.slice(0, -1) + lines[0].slice(1);
+  const pull = /^Merge pull request #(\d+) from \S+$/.exec(head);
+  const title = lines.find(Boolean);
+  return pull && title ? `${title} (#${pull[1]})` : head;
+}
+
+/** Git's own bookkeeping ("Merge main into some-branch"): not something anyone made. */
+export function isBookkeeping(message) {
+  return /^Merge (remote-tracking )?(branch|main|master)\b/i.test(message || "");
+}
+
+/**
+ * What a release is called, when that says more than its tag: 'Hamster Slots v1.9.1 "Welcome Mat"' is
+ * "Welcome Mat", and plain "v1.2.0" is null.
+ */
+export function releaseName({ tag, name }, title = "") {
+  const escaped = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const version = String(tag || "").replace(/^v/i, "");
+  let out = String(name || "");
+  if (title) out = out.replace(new RegExp(escaped(title), "i"), "");
+  if (version) out = out.replace(new RegExp(`\\bv?${escaped(version)}`, "i"), "");
+  out = out.replace(/^[\s:–—"“(\-]+|[\s"”)]+$/g, "");
+  return /[a-z]/i.test(out.replace(/^v\d/i, "")) ? out : null;
 }

@@ -15,7 +15,7 @@ import {
   slotFrames,
 } from "../../showcase/cyber.mjs";
 import pip from "../components/pip-sprites.js";
-import { getShowcase, type Repo } from "./showcase";
+import { getCatalogue } from "./showcase";
 
 /** One of the printing's inks: yellow is the spot ink, cyan its partner, green a fixed mint, chalk the paper colour. */
 export type Tint = "cyan" | "yellow" | "green" | "chalk";
@@ -35,30 +35,19 @@ export interface Piece {
   frames: string[];
 }
 
-type Row = Repo & {
-  status?: string | null;
-  release?: { tag: string } | null;
-  languages?: { name: string; share: number }[];
-  commits?: unknown[];
-};
-
 // Hand-drawn art: src/ascii/art/<name>.txt, frames separated by a line holding only `~~~`.
 const arts = import.meta.glob("../ascii/art/*.txt", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
 const art = (name: string) => splitFrames(arts[`../ascii/art/${name}.txt`] ?? "");
 
 async function build(): Promise<Piece[]> {
-  const data = await getShowcase();
-  // Featured projects first, in their spotlight order, then the rest: the same order as the page.
-  const order = [...data.featured, ...data.repos.filter((r) => !r.featured).map((r) => r.name)];
-  const repos = order.map((name) => data.repos.find((r) => r.name === name)).filter((r): r is Repo => r !== undefined) as Row[];
-  const projects = repos.map((r) => ({
+  const projects = (await getCatalogue()).map((r) => ({
     name: r.name,
     version: r.release?.tag ?? "dev",
-    status: r.status ?? null,
-    pushed: r.pushedAt?.slice(0, 10) ?? "-",
+    status: r.status,
+    pushed: r.pushedAt.slice(0, 10),
     language: r.language?.name ?? "Mixed",
-    share: r.languages?.[0]?.share ?? 0,
-    commits: r.commits?.length ?? 0,
+    share: r.languages[0]?.share ?? 0,
+    commits: r.commits.length,
   }));
 
   const sprites = (pip as { frames: Record<string, string> }).frames;

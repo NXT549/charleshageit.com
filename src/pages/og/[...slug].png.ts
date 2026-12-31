@@ -1,19 +1,13 @@
 import type { APIRoute } from "astro";
 import { renderOgPng, type OgCard } from "../../lib/og";
-import { getShowcase } from "../../lib/showcase";
-import { splitBlurb } from "../../../showcase/render.mjs";
+import { getCatalogue, plate, stickerFor } from "../../lib/showcase";
 import { SITE } from "../../lib/site";
 
 // A social preview card for every page but the home page (that one is /og.png), built at build time:
 // the same printed card, with each page's own title, sticker and note from Pip.
-const STAMPS: Record<string, string> = { done: "Shipped", wip: "In progress", live: "Live", archived: "Archived" };
 const seeIt = (path: string): [string, string] => ["See it at", `${SITE.domain}${path}`];
 
 export async function getStaticPaths() {
-  const data = await getShowcase();
-  const order = [...data.featured, ...data.repos.filter((r) => !r.featured).map((r) => r.name)];
-  const repos = order.map((n) => data.repos.find((r) => r.name === n)!);
-
   const cards: { slug: string; card: OgCard }[] = [
     {
       slug: "about",
@@ -48,21 +42,17 @@ export async function getStaticPaths() {
         titleblock: [["Made by", "Charles"], ["Page", "07"], seeIt("/ascii/")],
       },
     },
-    ...repos.map((repo, i) => {
-      const r = repo as typeof repo & { blurb?: string | null; status?: string | null };
-      const sheet = `P-${String(i + 1).padStart(2, "0")}`;
-      return {
-        slug: `projects/${repo.name}`,
-        card: {
-          title: repo.title,
-          subtitle: splitBlurb(r.blurb || repo.description || "")[0] || "One of the little things in my workshop.",
-          eyebrow: `Plate ${sheet} · Spec sheet`,
-          note: repo.name === "pip" ? "this is Pip!" : "Pip approves",
-          stamp: STAMPS[r.status ?? ""] ?? "Spec sheet",
-          titleblock: [["Language", repo.language?.name ?? "Various"], ["Plate", sheet], ["Source", `NXT549/${repo.name}`]],
-        } satisfies OgCard,
-      };
-    }),
+    ...(await getCatalogue()).map((project) => ({
+      slug: `projects/${project.name}`,
+      card: {
+        title: project.title,
+        subtitle: project.tagline || "One of the little things in my workshop.",
+        eyebrow: `Plate ${plate(project)} · Spec sheet`,
+        note: project.name === "pip" ? "this is Pip!" : "Pip approves",
+        stamp: stickerFor(project)?.label ?? "Spec sheet",
+        titleblock: [["Language", project.language?.name ?? "Various"], ["Plate", plate(project)], ["Source", project.fullName]],
+      } satisfies OgCard,
+    })),
   ];
   return cards.map(({ slug, card }) => ({ params: { slug }, props: { card } }));
 }

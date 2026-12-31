@@ -2,18 +2,17 @@
 // About Charles: the story, how things get made here (drawn as a flow chart), what's on the bench
 // right now and what it's all made of. The numbers come from the GitHub data, so they keep themselves current.
 import Page from "../layouts/Page.astro";
-import { getShowcase } from "../lib/showcase";
-import { projectPath, time } from "../../showcase/render.mjs";
+import { getShowcase, projectPath } from "../lib/showcase";
+import { time } from "../../showcase/render.mjs";
 import { SITE } from "../lib/site";
 import "../styles/prose.css";
 
 const data = await getShowcase();
-type Extra = { commits?: { message: string; date: string; url: string }[]; releases?: unknown[]; status?: string | null };
-const repos = data.repos as (typeof data.repos[number] & Extra)[];
+const { repos } = data;
 
-const latest = repos.find((r) => r.name === data.user.lastPushRepo) ?? repos[0];
-const latestCommit = latest?.commits?.[0];
-const releases = repos.reduce((n, r) => n + (r.releases?.length ?? 0), 0);
+const latest = repos[0];
+const latestCommit = latest?.commits[0];
+const releases = repos.reduce((n, r) => n + r.releases.length, 0);
 const shipped = repos.filter((r) => r.status === "done").length;
 const building = repos.filter((r) => r.status === "wip").length;
 
