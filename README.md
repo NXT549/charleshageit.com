@@ -95,8 +95,9 @@ Nine pictures made of letters, numbers, punctuation and spaces, listed in `PIECE
 drawn from his own sprites, the boot log and the process table from the live project list, and the robot by hand
 (`src/ascii/art/robot.txt`). The rest are generated, the same way every time.
 
-To add one, put it in `PIECES` and give it its frames in `src/lib/ascii.ts`. A project's `ascii` option can then use its
-id. The banner maker's FIGlet fonts are in `src/ascii/fonts/`, each with its author's permission notice.
+To add one, put it in `PIECES` and give it its frames in `src/lib/ascii.ts`. Keep it to 45 characters wide, which is what
+a phone has room for. A project's `ascii` option can then use its id. The banner maker's FIGlet fonts are in
+`src/ascii/fonts/`, each with its author's permission notice.
 
 ## Finding your way around
 

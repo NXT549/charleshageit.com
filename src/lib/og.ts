@@ -10,8 +10,8 @@ import sharp from "sharp";
 import { PIP_HEIGHT, PIP_WIDTH, pipSvgPaths } from "./pip";
 import { printing, token } from "./tokens";
 
-export const OG_WIDTH = 1200;
-export const OG_HEIGHT = 630;
+const OG_WIDTH = 1200;
+const OG_HEIGHT = 630;
 
 // The theme's own colours, read out of the stylesheet because satori can't use CSS variables.
 const C = {

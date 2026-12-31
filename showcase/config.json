@@ -38,7 +38,7 @@
       "status": "done",
       "pop": "cherry",
       "scene": "desk",
-      "note": "that's him\nup the top too!",
+      "note": "that's him\nup top, too!",
       "ascii": "pip-boot",
       "blurb": "A tiny pixel-art jellybean who lives on your desktop. Pip trots about on four stubby legs, climbs the edges of your screen, naps when you wander off and keeps a gentle eye on your breaks, your Pomodoros and whether you've had any water lately. He's a pet, not a productivity nag.",
       "image": "./img/pip-icon.png",
@@ -136,7 +136,7 @@
         {"title": "One engine, three windows", "text": "The main app, the Classic window and the command line all run the same code and write the same report."},
         {"title": "It remembers", "text": "Progress is saved as it goes. If Yahoo gets fed up halfway through a big list, run it again and it fills in the gaps.", "note": "just press Run again"},
         {"title": "There's a scorer too", "text": "For the curious, the repo has a second tool that ranks every stock from 0 to 100 against the rest. It's plain Python, so the same numbers always give the same ranks."},
-        {"title": "It marks its own homework", "text": "Every scored run is kept by date, and `run_backtest.py` checks whether higher scores ever came before higher returns. None of it is financial advice."}
+        {"title": "It checks its own work", "text": "Every scored run is kept by date, and `run_backtest.py` checks whether higher scores ever came before higher returns. None of it is financial advice."}
       ]
     }
   }

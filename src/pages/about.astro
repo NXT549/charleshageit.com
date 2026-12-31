@@ -18,9 +18,10 @@ const numbers: [string, number][] = [
   ["Play in a browser", repos.filter((p) => p.playable).length],
 ];
 
+const [first] = facets.languages; // the most used
 const steps = [
   { title: "Describe it", note: "a slot machine… run by a hamster?" },
-  { title: "An AI drafts the code" },
+  { title: "An AI drafts the code", note: first && first.count > repos.length / 2 ? `mostly in ${first.label}` : null },
   { title: "Try it out", note: "poke it until it breaks" },
   { title: "Back and forth", note: "until it feels right" },
   { title: "Ship it" },

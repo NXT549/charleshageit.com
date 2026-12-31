@@ -183,14 +183,16 @@ const pop = (project: Project) => (project.pop ? `--pop: var(--${project.pop})` 
   .top__try { position: absolute; right: var(--space-3); bottom: var(--space-3); border-color: var(--paper); }
   @media (max-width: 719px) { .top__try { display: none; } }
   .top__pip { position: relative; isolation: isolate; overflow: hidden; padding: var(--space-7) var(--space-5) var(--space-4); }
-  .top__pip::before { content: ""; position: absolute; z-index: -1; left: 50%; top: 54%; width: min(66%, 310px); aspect-ratio: 1; translate: -50% -50%; border-radius: 50%; background: var(--spot-2); }
+  /* the other ink, coming up like a sun behind his runway */
+  .top__pip::before { content: ""; position: absolute; z-index: -1; left: 50%; bottom: calc(var(--space-4) + 18px); width: min(68%, 360px); aspect-ratio: 2; translate: -50% 0; border-radius: 50% 50% 0 0 / 100% 100% 0 0; background: var(--spot-2); }
   .top__pip :global(.stage) { height: 250px; }
 
   /* The facts, in a ruled strip across the page */
   .spec { display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; margin: 0; border-block: var(--rule); }
   .spec:has(> :nth-child(5)) { grid-template-columns: repeat(2, minmax(0, 1fr)); }  /* with stars to show */
-  .spec > div { padding: var(--space-4) var(--space-4) var(--space-4) 0; min-width: 0; }
-  .spec__made { grid-column: 1 / -1; border-bottom: var(--rule-soft); }
+  .spec > div { padding-block: var(--space-4); min-width: 0; }
+  .spec > div:not(.spec__made, :last-child) { padding-right: var(--space-3); }
+  .spec__made { grid-column: 1 / -1; contain: inline-size; border-bottom: var(--rule-soft); }  /* it fills the row, but doesn't get a say in the columns under it */
   .spec dd { margin: var(--space-2) 0 0; font-weight: 600; overflow-wrap: anywhere; }
   .spec__when::first-letter { text-transform: uppercase; }  /* "last month" */
   .spec__more { display: block; font-size: var(--text-sm); font-weight: 400; color: var(--ink-soft); }
@@ -201,7 +203,7 @@ const pop = (project: Project) => (project.pop ? `--pop: var(--${project.pop})` 
   .spec__shares .bean { margin-right: 8px; }
   @media (min-width: 860px) {
     .spec { grid-template-columns: minmax(0, 2.6fr) repeat(auto-fit, minmax(130px, 1fr)); justify-content: normal; }
-    .spec__made { grid-column: auto; border-bottom: 0; }
+    .spec__made { grid-column: auto; padding-right: var(--space-4); border-bottom: 0; }
     .spec > div + div { padding-left: var(--space-5); border-left: var(--rule-soft); }
   }
 

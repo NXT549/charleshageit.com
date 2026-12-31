@@ -3,7 +3,7 @@
 // Everything is built from the showcase data the page embeds in <script id="shell-data">, so new repos
 // show up here by themselves. Pip listens for "pip" events on window (src/components/Pip.astro).
 
-export interface ShellProject {
+interface ShellProject {
   name: string;
   title: string;
   tagline: string;
@@ -39,7 +39,7 @@ const HELP: [string, string][] = [
   ["clear", "tidy up"],
 ];
 
-export function mountShell(body: HTMLElement, data: ShellData) {
+function mountShell(body: HTMLElement, data: ShellData) {
   const promptLine = body.querySelector<HTMLElement>("[data-shell-prompt]");
   const pipCanvas = document.getElementById("pip");
   if (!promptLine) return;

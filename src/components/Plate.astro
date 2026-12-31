@@ -56,8 +56,10 @@ const made = [p.language?.name, ...p.frameworks.map((f) => f.label)].filter(Bool
   .plate__tagline { font-size: var(--text-lg); font-weight: 600; line-height: 1.4; }
   .plate__blurb { color: var(--ink-soft); max-width: 60ch; }
   .plate__words :global(.actions) { margin-block: auto var(--space-2); padding-top: var(--space-2); }
-  .plate__facts { display: flex; flex-wrap: wrap; width: 100%; padding-top: var(--space-3); border-top: var(--rule-soft); }
-  .plate__facts span:not(:last-child)::after { content: "·"; margin-inline: 0.7em; }
+  /* Each fact hangs a dot in the gap before it. The one at the start of a line hangs outside the box, so it's cut off. */
+  .plate__facts { --between: 2.1em; display: flex; flex-wrap: wrap; column-gap: var(--between); width: 100%; padding-top: var(--space-3); border-top: var(--rule-soft); overflow-x: clip; }
+  .plate__facts > span { position: relative; }
+  .plate__facts > span::before { content: "·"; position: absolute; right: 100%; width: var(--between); text-align: center; }
   .plate > :global(.plate__status) { position: absolute; z-index: 1; left: var(--space-3); top: -10px; }
   .plate__try { position: absolute; right: var(--space-3); bottom: var(--space-3); border-color: var(--paper); }
   @media (max-width: 719px) { .plate__try { display: none; } }

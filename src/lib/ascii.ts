@@ -18,8 +18,8 @@ import pip from "../components/pip-sprites.js";
 import { getCatalogue, getIssue } from "./showcase";
 
 /** One of the printing's inks: yellow is the spot ink, cyan its partner, green a fixed mint, chalk the paper colour. */
-export type Tint = "cyan" | "yellow" | "green" | "chalk";
-export type Group = "pip" | "projects" | "hardware";
+type Tint = "cyan" | "yellow" | "green" | "chalk";
+type Group = "pip" | "projects" | "hardware";
 
 export interface Piece {
   /** The anchor on the sketchbook page, and the value a project's `ascii` config names. */

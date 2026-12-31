@@ -9,7 +9,7 @@ const unesc = (s: string) =>
   s.replace(/&(amp|lt|gt|quot|#39);/g, (m) => Object.entries(ESC).find(([, v]) => v === m)?.[0] ?? m);
 
 /** GitHub's heading anchors: lowercase, punctuation dropped, spaces to hyphens, repeats numbered. */
-export function slugger() {
+function slugger() {
   const seen = new Map<string, number>();
   return (text: string) => {
     const base = text.toLowerCase().trim().replace(/[^\p{L}\p{N}\s_-]/gu, "").replace(/\s/g, "-");
@@ -19,7 +19,7 @@ export function slugger() {
   };
 }
 
-export interface ReadmeRepo {
+interface ReadmeRepo {
   fullName: string;
   title: string;
   name: string;
