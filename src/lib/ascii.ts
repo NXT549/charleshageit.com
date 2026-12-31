@@ -15,7 +15,7 @@ import {
   slotFrames,
 } from "../../showcase/cyber.mjs";
 import pip from "../components/pip-sprites.js";
-import { getCatalogue } from "./showcase";
+import { getCatalogue, getIssue } from "./showcase";
 
 /** One of the printing's inks: yellow is the spot ink, cyan its partner, green a fixed mint, chalk the paper colour. */
 export type Tint = "cyan" | "yellow" | "green" | "chalk";
@@ -44,7 +44,6 @@ async function build(): Promise<Piece[]> {
     name: r.name,
     version: r.release?.tag ?? "dev",
     status: r.status,
-    pushed: r.pushedAt.slice(0, 10),
     language: r.language?.name ?? "Mixed",
     share: r.languages[0]?.share ?? 0,
     commits: r.commits.length,
@@ -62,7 +61,7 @@ async function build(): Promise<Piece[]> {
     boot: bootFrames(projects),
     procs: processTable(projects),
     robot: art("robot"),
-    chip: chipFrames(),
+    chip: chipFrames({ issue: await getIssue() }),
   };
   return (CATALOGUE as Omit<Piece, "frames">[]).map((piece) => {
     const own = frames[piece.id];

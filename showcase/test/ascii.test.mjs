@@ -29,9 +29,9 @@ const lines = (frame) => frame.split("\n");
 const sameHeight = (frames) => new Set(frames.map((frame) => lines(frame).length)).size === 1;
 
 const projects = [
-  { name: "pip", version: "v1.2.0", status: "done", pushed: "2026-10-11", language: "JavaScript", share: 97, commits: 5 },
-  { name: "hamster-slots", version: "v1.8.0", status: "wip", pushed: "2026-10-03", language: "TypeScript", share: 88, commits: 4 },
-  { name: "stock-review", version: "v2.3", status: null, pushed: "2026-10-11", language: "Python", share: 100, commits: 3 },
+  { name: "pip", version: "v1.2.0", status: "done", language: "JavaScript", share: 97, commits: 5 },
+  { name: "hamster-slots", version: "v1.8.0", status: "wip", language: "TypeScript", share: 88, commits: 4 },
+  { name: "stock-review", version: "v2.3", status: null, language: "Python", share: 100, commits: 3 },
 ];
 const pipRows = renderFrames([pip.frames.idle_0])[0].split("\n");
 
@@ -175,8 +175,8 @@ test("the boot log lists every project with its version, one line per frame, and
   assert.ok(sameHeight(frames));
   const last = frames[frames.length - 1];
   for (const p of projects) assert.ok(last.includes(p.name) && last.includes(p.version), `${p.name} is missing from the log`);
-  assert.match(last, /IN PROGRESS/);
-  assert.match(last, /SHIPPED/);
+  assert.match(last, /\[ \.\. \] hamster-slots/); // in progress
+  assert.match(last, /\[ OK \] pip/);
   assert.ok(!frames[0].includes("hamster-slots"), "the first frame shows the whole log");
   assert.notEqual(frames[frames.length - 1], frames[frames.length - 2]); // the cursor blinks
 });
@@ -185,9 +185,9 @@ test("the process table has square columns and one row per project, with a bar f
   const [table] = processTable(projects);
   const grid = lines(table).filter((line) => /^[+|]/.test(line));
   assert.equal(new Set(grid.map((line) => line.length)).size, 1, "the rows are different widths");
-  for (const p of projects) assert.ok(table.includes(p.name) && table.includes(p.pushed) && table.includes(p.language));
-  assert.match(table, /\[##########\]/); // 100%
-  assert.match(table, /\[#########-\]/); // 88%
+  for (const p of projects) assert.ok(table.includes(p.name) && table.includes(p.language));
+  assert.match(table, /\[######\] Python/); // 100%
+  assert.match(table, /\[#####-\]/); // 88%
   assert.match(table, /3 running \/\/ 12 recent commits/);
   // a long language name widens its column instead of breaking the table
   const long = processTable([{ ...projects[0], language: "Jupyter Notebook" }])[0];

@@ -113,8 +113,9 @@ const firstWords = "hello";
   .top { display: grid; gap: var(--space-5); padding-top: var(--space-8); }
   .top__boot { font: 500 var(--text-sm) / 1.6 var(--font-mono); color: var(--spot-ink); white-space: pre-line; }
 
-  .row { display: grid; gap: var(--space-5); grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); }
-  @media (min-width: 900px) { .row--wide { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .row { --across: 1; display: grid; gap: var(--space-5); grid-template-columns: repeat(var(--across), minmax(0, 1fr)); }
+  @media (min-width: 700px) { .row:not(.row--wide) { --across: 3; } }
+  @media (min-width: 860px) { .row--wide { --across: 2; } }
 
   .legend { list-style: none; margin: var(--space-5) 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-6); font-size: var(--text-sm); color: var(--ink-soft); }
   .legend code { display: inline-block; min-width: 2.2ch; margin-right: 6px; background: var(--ink); color: var(--on-ink); text-align: center; }

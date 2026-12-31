@@ -58,14 +58,15 @@ const { meta = `${plural(count, "frame")} · ${cols}×${rows}` } = Astro.props;
   .ascii-pause[aria-pressed="false"] :global(.icon:nth-child(2)), .ascii-pause[aria-pressed="true"] :global(.icon:first-child) { visibility: hidden; }
 
   /* Windows in a row are as tall as the tallest: the picture sits in the middle, the caption along the bottom. */
-  .ascii-body { container-type: inline-size; flex: 1; display: grid; grid-template-rows: 1fr auto; gap: var(--space-4); min-width: 0; }
+  .ascii-body { --art-min: var(--text-xs); container-type: inline-size; flex: 1; display: grid; grid-template-rows: 1fr auto; gap: var(--space-4); min-width: 0; }
   /* Frames share one cell, so the window never changes size. Wide pictures scroll inside it and never push the
      page; the script gives the stage a tab stop while it overflows, so keyboard users can scroll it too. */
   .ascii-stage { display: grid; align-content: center; justify-items: start; justify-items: safe center; min-width: 0; max-width: 100%; overflow-x: auto; scrollbar-width: thin; scrollbar-color: var(--on-ink-faint) transparent; padding-bottom: var(--space-1); }
   .ascii-stage[data-banner-out] { justify-items: start; }
   /* A picture is drawn as big as its window lets it be (a character of Geist Mono is 0.6em wide), within reason. */
-  .ascii-frame { grid-area: 1 / 1; padding: 0; border-radius: 0; overflow: visible; background: none; font: 400 clamp(var(--text-xs), 100cqi / (var(--cols) * 0.605), var(--text-xl)) / var(--leading-art) var(--font-mono); white-space: pre; }
+  .ascii-frame { grid-area: 1 / 1; padding: 0; border-radius: 0; overflow: visible; background: none; font: 400 clamp(var(--art-min), 100cqi / (var(--cols) * 0.605), var(--text-xl)) / var(--leading-art) var(--font-mono); white-space: pre; }
   @media (max-width: 560px) { .ascii-body { padding-inline: var(--space-3); } }
+  @media (max-width: 389px) { .ascii-body { --art-min: var(--text-2xs); } }
   [data-tint="cyan"] .ascii-frame { color: var(--spot-2); }
   [data-tint="yellow"] .ascii-frame { color: var(--spot); }
   [data-tint="green"] .ascii-frame { color: var(--on-ink-ok); }
