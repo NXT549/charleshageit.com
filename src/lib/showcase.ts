@@ -5,9 +5,9 @@ import { fetchRaw, missingFeatured, normalize } from "../../showcase/fetch.mjs";
 import config from "../../showcase/config.json";
 import saved from "../../data/github-raw.json";
 
-export interface Facet { slug: string; label: string; count: number }
+interface Facet { slug: string; label: string; count: number }
 export interface Language { name: string; slug: string }
-export interface Step { title: string; text: string; note: string | null }
+interface Step { title: string; text: string; note: string | null }
 export interface Picture { src: string; alt: string; width: number; height: number; pixelArt: boolean }
 export interface Commit { sha: string; shortSha: string; message: string; date: string; url: string | null }
 /** `name` is what the release is called, when that says more than its tag. */
@@ -48,7 +48,8 @@ export interface Project {
   topics: string[];
   frameworks: { slug: string; label: string }[];
   createdAt: string;
-  pushedAt: string;
+  /** The date of its newest commit. */
+  changedAt: string;
   /** Newest first. */
   commits: Commit[];
   releases: (Release & { prerelease: boolean })[];
@@ -59,10 +60,10 @@ export interface Project {
 export interface Showcase {
   /** When GitHub was asked, or null for a saved copy from before that was kept. */
   generatedAt: string | null;
-  user: { login: string; url: string; lastPushAt: string | null; lastPushRepo: string | null };
+  user: { login: string; url: string; lastChangeAt: string | null };
   featured: string[];
   facets: { languages: Facet[]; frameworks: Facet[]; topics: Facet[] };
-  /** Most recently pushed first. */
+  /** Most recently changed first. */
   repos: Project[];
 }
 
@@ -112,7 +113,7 @@ export async function getCatalogue(): Promise<Project[]> {
  */
 export async function getIssue(): Promise<string> {
   const { generatedAt, user } = await getShowcase();
-  return (generatedAt ?? user.lastPushAt)?.slice(0, 7).replace("-", ".") ?? "zero";
+  return (generatedAt ?? user.lastChangeAt)?.slice(0, 7).replace("-", ".") ?? "zero";
 }
 
 /** A project's own page. */

@@ -31,7 +31,7 @@ export const projectSchema = (p: Project) => [
     codeRepository: p.url,
     programmingLanguage: p.languages.map((l) => l.name),
     dateCreated: p.createdAt,
-    dateModified: p.pushedAt,
+    dateModified: p.changedAt,
   },
   {
     "@type": "BreadcrumbList",

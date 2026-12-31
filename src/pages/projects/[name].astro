@@ -86,7 +86,7 @@ const pop = (project: Project) => (project.pop ? `--pop: var(--${project.pop})` 
       </div>
       <div><dt class="label">Release</dt><dd>{p.release ? <a href={p.release.url}>{p.release.tag}</a> : "None yet"}{p.release && <span class="spec__more spec__when"><Time iso={p.release.date} /></span>}</dd></div>
       <div><dt class="label">Started</dt><dd>{date(p.createdAt)}</dd></div>
-      <div><dt class="label">Last change</dt><dd class="spec__when"><Time iso={p.pushedAt} /></dd></div>
+      <div><dt class="label">Last change</dt><dd class="spec__when"><Time iso={p.changedAt} /></dd></div>
       {p.stars > 0 && <div><dt class="label">On GitHub</dt><dd>{plural(p.stars, "star")}</dd></div>}
     </dl>
   </section>

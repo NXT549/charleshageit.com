@@ -27,7 +27,7 @@ const made = (p: Project) => [
         <h3><a href={projectPath(p)}>{p.title}</a></h3>
         <p class="bench__change quiet">{p.commits[0] ? <a href={p.commits[0].url}>{p.commits[0].message}</a> : p.tagline}</p>
         <p class="bench__made">{made(p).map(({ key, value, label }) => <a class="tag" href={`/?${key}=${value}#workbench`} data-key={key} data-value={value}>{label}</a>)}</p>
-        <p class="label bench__when"><Time iso={p.pushedAt} /></p>
+        <p class="label bench__when"><Time iso={p.changedAt} /></p>
       </li>
     ))}
   </ol>

@@ -90,7 +90,7 @@ async function mapLimit(items, limit, fn) {
 // ---------------------------------------------------------------- GraphQL
 
 /** How much to keep per repo, for the project pages and the workshop log. */
-export const HISTORY = 15; // commits
+const HISTORY = 15; // commits
 const RELEASES = 10;
 const LANGUAGES = 6;
 
@@ -143,7 +143,7 @@ query Showcase($login: String!, $cursor: String) {
   }
 }`;
 
-export function fromGraphQLRepo(node) {
+function fromGraphQLRepo(node) {
   const commit = node.defaultBranchRef && node.defaultBranchRef.target;
   const rel = node.latestRelease;
   return {
@@ -210,7 +210,7 @@ export async function fetchViaGraphQL({ login, token, fetchImpl = fetch }) {
 
 // ---------------------------------------------------------------- REST
 
-export function fromRestRepo(r) {
+function fromRestRepo(r) {
   return {
     name: r.name,
     fullName: r.full_name,
@@ -252,7 +252,7 @@ function fromRestCommit(c) {
 
 const JS_LANGUAGES = new Set(["JavaScript", "TypeScript", "HTML", "CSS", "Vue", "Svelte", "Astro", "SCSS"]);
 
-export async function fetchViaRest({ login, token, config, fetchImpl = fetch }) {
+async function fetchViaRest({ login, token, config, fetchImpl = fetch }) {
   const repos = [];
   for (let page = 1; page <= 10; page++) {
     const batch = await getJson(fetchImpl, `${API}/users/${login}/repos?type=owner&sort=pushed&per_page=100&page=${page}`, token);
@@ -315,7 +315,7 @@ export async function fetchViaRest({ login, token, config, fetchImpl = fetch }) 
 
 // ---------------------------------------------------------------- normalise
 
-export function isShown(repo, config, login) {
+function isShown(repo, config, login) {
   const hide = new Set((config.hide || []).map((n) => n.toLowerCase()));
   if (hide.has(repo.name.toLowerCase())) return false;
   if (repo.isPrivate) return false;
@@ -335,7 +335,7 @@ export function homepageUrl(value) {
   return null;
 }
 
-export function titleFromName(name) {
+function titleFromName(name) {
   return name
     .replace(/[-_]+/g, " ")
     .replace(/\b([a-z])/g, (m) => m.toUpperCase());
@@ -397,7 +397,9 @@ export function normalize({ user, repos, fetchedAt = null }, config) {
       const published = (rel) => ({ tag: rel.tag, name: releaseName(rel, title), date: rel.date, url: httpUrl(rel.url) });
       const release = r.release || null;
       const releases = r.releases && r.releases.length ? r.releases : release ? [release] : [];
-      const commits = r.commits && r.commits.length ? r.commits : r.latestCommit ? [r.latestCommit] : [];
+      const commits = (r.commits && r.commits.length ? r.commits : r.latestCommit ? [r.latestCommit] : [])
+        .filter((c) => !isBookkeeping(c.message))
+        .map(({ sha, shortSha, message, date, url }) => ({ sha, shortSha, message, date, url: httpUrl(url) }));
       return {
         name: r.name,
         title,
@@ -439,10 +441,9 @@ export function normalize({ user, repos, fetchedAt = null }, config) {
           extra: o.frameworks || [],
         }).map((slug) => ({ slug, label: frameworkLabel(slug) })),
         createdAt: r.createdAt,
-        pushedAt: r.pushedAt,
-        commits: commits
-          .filter((c) => !isBookkeeping(c.message))
-          .map(({ sha, shortSha, message, date, url }) => ({ sha, shortSha, message, date, url: httpUrl(url) })),
+        // GitHub's pushedAt counts every branch, so a push to a half-finished one would date this wrongly.
+        changedAt: commits[0]?.date ?? r.pushedAt,
+        commits,
         releases: releases.map((rel) => ({ ...published(rel), prerelease: Boolean(rel.prerelease) })),
         release: release && {
           ...published(release),
@@ -451,16 +452,16 @@ export function normalize({ user, repos, fetchedAt = null }, config) {
         readme,
       };
     })
-    .sort((a, b) => String(b.pushedAt).localeCompare(String(a.pushedAt)));
+    .sort((a, b) => String(b.changedAt).localeCompare(String(a.changedAt)));
 
-  // The catalogue's order: the config's list, then anything with the featured topic, then the rest by last push.
+  // The catalogue's order: the config's list, then anything with the featured topic, then the rest by last change.
   const rank = (r) => {
     const i = featuredOrder.indexOf(r.name.toLowerCase());
     return i === -1 ? featuredOrder.length : i;
   };
   const featured = shown
     .filter((r) => r.featured)
-    .sort((a, b) => rank(a) - rank(b) || b.stars - a.stars || String(b.pushedAt).localeCompare(String(a.pushedAt)));
+    .sort((a, b) => rank(a) - rank(b) || b.stars - a.stars || String(b.changedAt).localeCompare(String(a.changedAt)));
   [...featured, ...shown.filter((r) => !r.featured)].forEach((r, i) => { r.number = i + 1; });
 
   return {
@@ -468,9 +469,8 @@ export function normalize({ user, repos, fetchedAt = null }, config) {
     user: {
       login: user.login,
       url: httpUrl(user.url),
-      // The latest push to a shown repo. Hidden ones (like this site) would make every change here look like news.
-      lastPushAt: shown[0] ? shown[0].pushedAt : null,
-      lastPushRepo: shown[0] ? shown[0].name : null,
+      // Of the shown repos. Hidden ones (like this site) would make every change here look like news.
+      lastChangeAt: shown[0]?.changedAt ?? null,
     },
     featured: featured.map((r) => r.name),
     facets: {

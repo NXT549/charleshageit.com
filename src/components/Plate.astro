@@ -37,7 +37,7 @@ const made = [p.language?.name, ...p.frameworks.map((f) => f.label)].filter(Bool
       {made && <span>{made}</span>}
       {p.release && <span>{p.release.tag}</span>}
       {p.stars > 0 && <span>{plural(p.stars, "star")}</span>}
-      <span>changed <Time iso={p.pushedAt} /></span>
+      <span>changed <Time iso={p.changedAt} /></span>
     </p>
   </div>
 </article>

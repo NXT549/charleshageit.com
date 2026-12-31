@@ -69,7 +69,7 @@ const made = [
         <div>
           <p class="bench__what"><a href={projectPath(latest)}>{latest.title}</a></p>
           {latest.commits[0] && <p>{latest.commits[0].message}</p>}
-          <p class="label">last touched <Time iso={latest.pushedAt} /></p>
+          <p class="label">last touched <Time iso={latest.changedAt} /></p>
         </div>
       )}
       <dl>{numbers.map(([name, n]) => <div><dt class="label">{name}</dt><dd>{n}</dd></div>)}</dl>

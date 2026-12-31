@@ -205,16 +205,31 @@ test("homepages without a scheme get https, anything else is dropped", () => {
 
 // ---------------------------------------------------------------- normalise
 
-test("hides configured repos, forks and the profile repo; orders by last push", async () => {
+test("hides configured repos, forks and the profile repo; orders by last change", async () => {
   const data = await graphqlData();
   assert.deepEqual(data.repos.map((r) => r.name), ["hamster-slots", "pip", "weather-bot"]);
 });
 
-test("the catalogue is numbered: the config's order, then the featured topic, then the rest by last push", async () => {
+test("the catalogue is numbered: the config's order, then the featured topic, then the rest by last change", async () => {
   const data = await graphqlData({ ...config, featured: ["pip"] });
   assert.deepEqual(data.featured, ["pip", "hamster-slots"]); // hamster-slots has the "featured" topic
   assert.deepEqual(data.repos.map((r) => [r.name, r.number]), [["hamster-slots", 2], ["pip", 1], ["weather-bot", 3]]);
   assert.deepEqual((await graphqlData({ ...config, featured: [] })).featured, ["hamster-slots"]);
+});
+
+test("a project is dated by its newest commit, not by a push to some other branch", () => {
+  const repo = (name, pushedAt, ...dates) => ({
+    name, fullName: `x/${name}`, url: `https://github.com/x/${name}`, createdAt: "2026-01-01T00:00:00Z", pushedAt,
+    commits: dates.map((date) => ({ sha: date, shortSha: "abc", message: "Fix a thing", date, url: "https://github.com/x/y" })),
+  });
+  const raw = { user: { login: "x", url: "https://github.com/x" }, repos: [
+    repo("branchy", "2026-06-30T00:00:00Z", "2026-02-02T00:00:00Z", "2026-02-01T00:00:00Z"),
+    repo("steady", "2026-03-03T00:00:00Z", "2026-03-03T00:00:00Z"),
+    repo("empty", "2026-01-05T00:00:00Z"), // nothing else to go by
+  ] };
+  const data = normalize(raw, { user: "x" });
+  assert.deepEqual(data.repos.map((r) => [r.name, r.changedAt.slice(0, 10)]), [["steady", "2026-03-03"], ["branchy", "2026-02-02"], ["empty", "2026-01-05"]]);
+  assert.equal(data.user.lastChangeAt, "2026-03-03T00:00:00Z");
 });
 
 test("projects carry what the pages print", async () => {
@@ -240,7 +255,7 @@ test("projects carry what the pages print", async () => {
     ["typescript", "TypeScript", 1],
   ]);
   assert.deepEqual(data.facets.frameworks.map((f) => f.label), ["Electron", "Flask", "Vite"]);
-  assert.equal(data.user.lastPushRepo, "hamster-slots"); // not the hidden site repo, which this site's own pushes would keep first
+  assert.equal(data.user.lastChangeAt, slots.changedAt); // not the hidden site repo's, which this site's own pushes would keep newest
   assert.equal(data.generatedAt, NOW);
 });
 
