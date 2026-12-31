@@ -13,6 +13,7 @@ export interface ShellProject {
 }
 
 export interface ShellData {
+  os: string;
   github: string;
   shipped: number;
   languages: string[];
@@ -23,7 +24,6 @@ type Out = string | Node | (string | Node)[];
 
 const COMMANDS = ["help", "ls", "open", "cd", "play", "cat", "log", "about", "pip", "ascii", "banner", "neofetch", "hack", "github", "whoami", "clear", "history", "date", "echo", "pwd"];
 const PIP_ACTIONS = ["say", "wave", "jump", "spin", "flavours"];
-const OS = "WorkshopOS 2026.11 (riso edition)";
 const HELP: [string, string][] = [
   ["ls", "list the projects"],
   ["open <project>", "open its page (cd works too)"],
@@ -67,6 +67,8 @@ export function mountShell(body: HTMLElement, data: ShellData) {
   promptLine.querySelector(".cursor")?.remove();
   promptLine.append(form);
   body.classList.add("shell");
+  // Nobody should have to wait for the intro: once you're in the terminal, it's all there.
+  body.addEventListener("focusin", () => body.classList.add("is-typed"), { once: true });
 
   // ---------- output ----------
   // The same as src/components/Prompt.astro.
@@ -252,7 +254,7 @@ export function mountShell(body: HTMLElement, data: ShellData) {
         const info: (string | Node)[] = [
           strong(user),
           "-".repeat(user.length),
-          `OS: ${OS}`,
+          `OS: ${data.os}`,
           "Host: one very tidy desk",
           `Projects: ${data.projects.length} (${data.shipped} shipped)`,
           `Stack: ${data.languages.join(", ") || "vibes"}`,
@@ -321,7 +323,7 @@ export function mountShell(body: HTMLElement, data: ShellData) {
       case "ping":
         return print("pong");
       case "uname":
-        return print(OS);
+        return print(data.os);
       default: {
         const p = find(name);
         if (p) return print(["did you mean ", strong(`open ${p.name}`), "?"]);

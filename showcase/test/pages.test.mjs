@@ -34,3 +34,16 @@ test("a README's links and pictures point back at GitHub, and its headings keep 
   assert.match(html, /href="#download-me"/);
   assert.match(html, /src="https:\/\/raw\.githubusercontent\.com\/NXT549\/pip\/HEAD\/docs\/pip\.png" alt="a pic"/);
 });
+
+test("a README's code and tables can be scrolled from the keyboard", () => {
+  const html = renderReadme("```sh\nnpm start\n```\n\n| | Free | Paid |\n| --- | :-: | --- |\n| Pip | yes | no |\n\n`<pre>`", repo);
+  assert.match(html, /<pre tabindex="0"><code class="language-sh">npm start/);
+  assert.match(html, /<div class="readme__table" tabindex="0"><table>[^]*<\/table>\s*<\/div>/);
+  assert.match(html, /<td><\/td>\s*<th align="center">Free<\/th>/); // the empty corner isn't a heading
+  assert.match(html, /<code>&lt;pre&gt;<\/code>/);
+});
+
+test("a README's address on your own machine is only words", () => {
+  const html = renderReadme("Open http://localhost:5173/ or [this](http://127.0.0.1:8080). [Elsewhere](https://localhost.example/).", repo);
+  assert.match(html, /<p>Open http:\/\/localhost:5173\/ or this\. <a href="https:\/\/localhost\.example\/">/);
+});

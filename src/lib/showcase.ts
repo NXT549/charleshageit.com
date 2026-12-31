@@ -106,6 +106,15 @@ export async function getCatalogue(): Promise<Project[]> {
   return [...(await getShowcase()).repos].sort((a, b) => a.number - b.number);
 }
 
+/**
+ * "2026.12": which issue of the site this is, by the year and month it was printed. A saved copy of the data
+ * doesn't say when that was, so the last change to a project has to do.
+ */
+export async function getIssue(): Promise<string> {
+  const { generatedAt, user } = await getShowcase();
+  return (generatedAt ?? user.lastPushAt)?.slice(0, 7).replace("-", ".") ?? "zero";
+}
+
 /** A project's own page. */
 export const projectPath = (project: Pick<Project, "name">) => `/projects/${encodeURIComponent(project.name)}/`;
 

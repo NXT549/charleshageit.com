@@ -6,7 +6,7 @@ import Pip from "./Pip.astro";
 import Prompt from "./Prompt.astro";
 import Screen from "./Screen.astro";
 import Time from "./Time.astro";
-import { getCatalogue, getShowcase, projectPath } from "../lib/showcase";
+import { getCatalogue, getIssue, getShowcase, projectPath } from "../lib/showcase";
 import { inWords, jsonForScript } from "../lib/format";
 import type { ShellData } from "../scripts/shell";
 
@@ -17,6 +17,7 @@ const latest = repos.find((p) => p.commits.length);
 
 // What the terminal knows about (src/scripts/shell.ts).
 const shell: ShellData = {
+  os: `WorkshopOS ${await getIssue()} (riso edition)`,
   github: user.url,
   shipped: projects.filter((p) => p.status === "done").length,
   languages: facets.languages.slice(0, 3).map((f) => f.label),
@@ -115,6 +116,7 @@ const ticker = ["Idle games", "Desktop pets", "Pixel hamsters", "Medieval accoun
   .shell { --lines: 10; height: calc(var(--lines) * 1.75em + var(--space-4) + var(--space-5)); overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--on-ink-faint) transparent; }
   @media (max-width: 560px) { .shell { --lines: 12; } }
   .js .shell { cursor: text; }
+  .shell.is-typed :is(.type, .reveal) { animation: none; }
   /* the prompt sits a little clear of the line above, which may be a row of links */
   .shell [data-shell-prompt] { display: flex; align-items: baseline; margin-top: var(--space-1); }
   .shell__form { flex: 1; min-width: 0; display: flex; position: relative; }

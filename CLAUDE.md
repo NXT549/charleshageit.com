@@ -10,8 +10,7 @@ and `/log/` are built from NXT549's public repos at build time; visitors never h
 1. **Never reveal where Charles lives.** No city, suburb, region, country, timezone, coordinates or GitHub
    profile location in page copy, meta/OG tags, structured data, the social card, `data/*.json`, docs or
    commit messages. Art and sample data count too (exchange names, ticker suffixes, real symbols), so the
-   sketchbook's charts use made-up tickers. A repo's README is published whole, so check a new one before it
-   goes up (`hideReadme` leaves it off). Grep `dist/` before pushing if unsure.
+   sketchbook's charts use made-up tickers. Grep `dist/` before pushing if unsure.
 2. **Print-shop look only**: vanilla paper, licorice ink and one spot ink that is Pip's flavour (nine of
    them, `data-flavour` on `<html>`), halftone dots, big Fraunces headlines, stickers, Caveat notes, Pip
    the mascot. Fun, with personality. No generic "AI" styling (dark glass, neon gradients, glow orbs).
@@ -65,7 +64,8 @@ behind, so a page may only exist in CI's build; `npm run sync -- --check` says w
 ## Content
 
 - Rebuilds on push to `main`, every 6 hours, manual runs, and `repository_dispatch` type `repo-updated`.
-- New public repos appear automatically; forks, archived repos and `hide` entries are skipped.
+- New public repos appear automatically, whole README included, so read a new one against the rules above.
+  Forks, archived repos and `hide` entries are skipped.
 - Per-project words and pictures go in `repos.<name>` in `showcase/config.json` (options in `README.md`). Feature a
   repo via `featured` there or the `featured` GitHub topic. More in `docs/keeping-it-fresh.md`.
 - One set of page numbers everywhere (`CONTENTS` in `src/lib/site.ts`): 01 projects, 02 sketchbook, 03 log,

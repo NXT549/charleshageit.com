@@ -24,12 +24,14 @@ const { project: { name, image, scene, note }, sizes, eager } = Astro.props;
     padding: clamp(var(--space-4), 2.6vw, var(--space-6));
     background: var(--pop, var(--spot));
   }
-  /* a screen of ink dots, heaviest in one corner */
+  /* a screen of ink dots, heaviest in one corner (or along the bottom, clear of a handwritten note) */
   .mount::before {
+    --fade: linear-gradient(315deg, #000, transparent 62%);
     content: ""; position: absolute; z-index: -1; inset: 0; opacity: 0.4;
     background: radial-gradient(circle, var(--ink) 1.2px, transparent 1.5px) 0 0 / var(--dot) var(--dot);
-    -webkit-mask: linear-gradient(315deg, #000, transparent 62%); mask: linear-gradient(315deg, #000, transparent 62%);
+    -webkit-mask: var(--fade); mask: var(--fade);
   }
+  .mount:has(.mount__note)::before { --fade: linear-gradient(0deg, #000, transparent 66%); }
   .mount__frame { position: relative; display: grid; place-items: center; aspect-ratio: 1200 / 630; }
   .mount__frame :global(img) { width: 100%; height: auto; border: var(--rule); border-radius: var(--radius-sm); background: var(--paper-3); }
   .mount__name { font: 500 var(--text-xl) / 1.2 var(--font-mono); overflow-wrap: anywhere; }

@@ -40,6 +40,7 @@ export function renderReadme(markdown: string, repo: ReadmeRepo): string {
   const resolve = (href: string, base: string): string | null => {
     const h = href.trim();
     if (h.startsWith("#")) return h;
+    if (/^https?:\/\/(localhost|127\.0\.0\.1)(?=[:/]|$)/i.test(h)) return null; // "open http://localhost:5173": not from here
     if (/^(https?:|mailto:)/i.test(h)) return h;
     if (/^[a-z][a-z\d+.-]*:/i.test(h) || h.startsWith("//")) return null; // javascript:, data: and friends
     return base + h.replace(/^\.?\//, "");
@@ -72,6 +73,15 @@ export function renderReadme(markdown: string, repo: ReadmeRepo): string {
       html() {
         return "";
       },
+    },
+    hooks: {
+      // Code and tables scroll sideways when they're wide, so they need a tab stop for anyone using a keyboard.
+      // The empty corner of a table isn't a heading.
+      postprocess: (html) =>
+        html
+          .replaceAll("<pre>", '<pre tabindex="0">')
+          .replace(/<table>[^]*?<\/table>/g, '<div class="readme__table" tabindex="0">$&</div>')
+          .replace(/<th([^>]*)><\/th>/g, "<td$1></td>"),
     },
   });
 

@@ -1,7 +1,7 @@
 ---
 // The top of every page: a dateline (which issue this is, when it was last printed and in which ink) and the
 // masthead with the contents. The masthead stays at the top as you scroll; on phones, just its row of links does.
-import { getShowcase } from "../lib/showcase";
+import { getIssue, getShowcase } from "../lib/showcase";
 import { CONTENTS, SITE, type Section } from "../lib/site";
 import Icon from "./Icon.astro";
 import PipIcon from "./PipIcon.astro";
@@ -13,49 +13,55 @@ interface Props {
 }
 const { section } = Astro.props;
 
-// The issue is the year and month it was printed. A saved copy of the data doesn't say when that was, so the
-// last change to a project has to do.
-const { generatedAt, user } = await getShowcase();
-const issue = (generatedAt ?? user.lastPushAt)?.slice(0, 7).replace("-", ".");
+const { generatedAt } = await getShowcase();
 ---
 
-<div class="dateline label">
-  <div class="container">
-    <p>{issue && <b>Issue {issue}</b>}{generatedAt && <span class="dateline__when">Printed <Time iso={generatedAt} /></span>}</p>
-    <button class="label js-only" type="button" data-next-ink>in&nbsp;<b data-ink-name>cherry</b><i class="bean" aria-hidden="true"></i><span class="visually-hidden">: change the ink</span></button>
-    <noscript>in <b>cherry</b></noscript>
+<header>
+  <div class="dateline label">
+    <div class="container">
+      <p><b>Issue {await getIssue()}</b>{generatedAt && <span class="dateline__when">Printed <Time iso={generatedAt} /></span>}</p>
+      <button class="label js-only" type="button" data-next-ink>in&nbsp;<b data-ink-name>cherry</b><i class="bean" aria-hidden="true"></i><span class="visually-hidden">: change the ink</span></button>
+      <noscript>in <b>cherry</b></noscript>
+    </div>
   </div>
-</div>
-<header class="masthead">
-  <div class="container">
-    <a class="brand" href="/"><PipIcon size={36} />{SITE.name}</a>
-    <nav aria-label="Main">
-      <ul>
-        {Object.entries(CONTENTS).map(([key, { number, label, href }]) => (
-          <li><a href={href} aria-current={key !== section ? undefined : href === Astro.url.pathname ? "page" : "true"}><span class="masthead__no" aria-hidden="true">{number}</span>{label}</a></li>
-        ))}
-      </ul>
-    </nav>
-    <a class="btn btn--primary btn--sm" href={SITE.githubUrl}><Icon name="github" />GitHub</a>
+  <div class="masthead">
+    <div class="container">
+      <a class="brand" href="/"><PipIcon size={36} />{SITE.name}</a>
+      <nav aria-label="Main">
+        <ul>
+          {Object.entries(CONTENTS).map(([key, { number, label, href }]) => (
+            <li><a href={href} aria-current={key !== section ? undefined : href === Astro.url.pathname ? "page" : "true"}><span class="masthead__no" aria-hidden="true">{number}</span>{label}</a></li>
+          ))}
+        </ul>
+      </nav>
+      <a class="btn btn--primary btn--sm" href={SITE.githubUrl}><Icon name="github" />GitHub</a>
+    </div>
   </div>
 </header>
 
 <style>
-  .dateline { border-bottom: var(--rule-soft); line-height: 1; }
-  .dateline .container { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); min-height: 34px; }
+  /* All of it sticks, hung above the top of the window by as much as should scroll away (--hang). */
+  header {
+    --dateline-h: 36px; --hang: var(--dateline-h);
+    position: sticky; top: calc(var(--hang) * -1); z-index: 50;
+    background: var(--grain) var(--paper);
+    border-bottom: var(--rule);
+  }
+
+  /* Tab back into it from further down and the whole thing drops into view, or you'd be somewhere you can't see. */
+  header:has(:focus-visible) { top: 0; }
+
+  .dateline { height: var(--dateline-h); border-bottom: var(--rule-soft); line-height: 1; }
+  .dateline .container { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); height: 100%; }
   .dateline p { display: flex; gap: var(--space-4); white-space: nowrap; }
   .dateline b { font-weight: 600; color: var(--ink); }
-  .dateline button { display: inline-flex; align-items: center; gap: 0; padding: 0; min-height: 34px; border: 0; background: none; cursor: pointer; }
+  .dateline button { display: inline-flex; align-items: center; margin-right: -8px; padding: 0 8px; min-height: 34px; border: 0; background: none; cursor: pointer; }
+  .dateline button:focus-visible { outline-offset: -4px; }
   .dateline .bean { margin-left: var(--space-2); transition: scale var(--dur) var(--ease-bounce); }
   .dateline button:hover .bean { scale: 1.5; }
   .dateline button:hover b { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
   @media (max-width: 560px) { .dateline__when { display: none; } }
 
-  .masthead {
-    position: sticky; top: 0; z-index: 50;
-    background: var(--grain) var(--paper);
-    border-bottom: var(--rule);
-  }
   .masthead .container { display: flex; align-items: center; gap: var(--space-4); height: var(--header-h); }
   .brand {
     display: flex; align-items: center; gap: 10px; margin-right: auto;
@@ -77,11 +83,11 @@ const issue = (generatedAt ?? user.lastPushAt)?.slice(0, 7).replace("-", ".");
   nav a[aria-current] { background: var(--spot); color: var(--ink); }
   nav a[aria-current] .masthead__no { color: inherit; }
 
-  /* How far down the page you are: a line of spot ink along the bottom of the masthead that fills as you scroll.
+  /* How far down the page you are: a line of spot ink along the bottom of the header that fills as you scroll.
      Pure CSS; browsers without scroll timelines just don't draw it. */
   @supports (animation-timeline: scroll()) {
     @media (prefers-reduced-motion: no-preference) {
-      .masthead::after {
+      header::after {
         content: ""; position: absolute; left: 0; right: 0; bottom: calc(var(--stroke) * -1 - 3px);
         height: 4px; background: var(--spot);
         transform-origin: 0 50%; transform: scaleX(0);
@@ -91,9 +97,9 @@ const issue = (generatedAt ?? user.lastPushAt)?.slice(0, 7).replace("-", ".");
   }
   @keyframes scroll-progress { to { transform: scaleX(1); } }
 
-  /* Phones: the links get a row of their own, and that row is what stays put (--brand-h scrolls away). */
+  /* Phones: the links get a row of their own, and that row is all that stays. */
   @media (max-width: 760px) {
-    .masthead { --brand-h: 58px; top: calc(var(--brand-h) * -1); }
+    header { --brand-h: 58px; --hang: calc(var(--dateline-h) + var(--brand-h)); }
     .masthead .container { flex-wrap: wrap; gap: 0; height: auto; }
     .brand { height: var(--brand-h); }
     nav { order: 1; width: 100%; border-top: var(--rule-soft); }
