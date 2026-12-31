@@ -68,7 +68,7 @@ export function renderReadme(markdown: string, repo: ReadmeRepo): string {
       image({ href, title, text }) {
         const url = resolve(href, raw);
         if (!url || url.startsWith("#")) return esc(text);
-        return `<img src="${esc(url)}" alt="${esc(text)}"${title ? ` title="${esc(title)}"` : ""} loading="lazy" decoding="async" />`;
+        return `<img src="${esc(url)}" alt="${esc(text)}"${title ? ` title="${esc(title)}"` : ""} loading="lazy" decoding="async">`;
       },
       html() {
         return "";
@@ -76,12 +76,13 @@ export function renderReadme(markdown: string, repo: ReadmeRepo): string {
     },
     hooks: {
       // Code and tables scroll sideways when they're wide, so they need a tab stop for anyone using a keyboard.
-      // The empty corner of a table isn't a heading.
+      // The empty corner of a table isn't a heading, and every other heading is its column's.
       postprocess: (html) =>
         html
           .replaceAll("<pre>", '<pre tabindex="0">')
           .replace(/<table>[^]*?<\/table>/g, '<div class="readme__table" tabindex="0">$&</div>')
-          .replace(/<th([^>]*)><\/th>/g, "<td$1></td>"),
+          .replace(/<th([^>]*)><\/th>/g, "<td$1></td>")
+          .replace(/<th(?=[ >])/g, '<th scope="col"'),
     },
   });
 

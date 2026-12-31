@@ -31,7 +31,6 @@ for (const e of [...entries.values()].sort((a, b) => b.day.localeCompare(a.day))
   months.at(-1)!.entries.push(e);
 }
 const { generatedAt } = await getShowcase();
-
 ---
 
 <Page
@@ -88,11 +87,11 @@ const { generatedAt } = await getShowcase();
       <span>The last {plural(projects.length ? Math.max(...projects.map((p) => p.commits.length)) : 0, "change")} or so to each project are here{generatedAt && <>, as of <Time iso={generatedAt} /></>}. <a href={`${SITE.githubUrl}?tab=repositories`}>The full history is on GitHub.</a></span>
     </p>
   </section>
-</Page>
 
-<script>
-  import "../scripts/filter";
-</script>
+  <script>
+    import "../scripts/filter";
+  </script>
+</Page>
 
 <style>
   .top { display: grid; gap: var(--space-5); padding-top: var(--space-8); }

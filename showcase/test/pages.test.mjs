@@ -18,6 +18,15 @@ test("raw HTML only ever comes from JSON, the README renderer or Pip's own colou
   }
 });
 
+test("a page's script is part of the page, not printed after its </html>", async () => {
+  for (const file of await readdir(new URL("pages/", src), { recursive: true })) {
+    if (!file.endsWith(".astro")) continue;
+    const [page, after] = (await readFile(new URL(`pages/${file}`, src), "utf8")).split("</Page>");
+    assert.ok(page && after !== undefined, `${file} has no <Page>`);
+    assert.doesNotMatch(after, /<script/, file);
+  }
+});
+
 test("a README can't run anything", () => {
   const html = renderReadme("<script>alert(1)</script>\n\n<img src=x onerror=alert(1)>\n\n[a](javascript:alert(1)) [b](//evil.example) ![c](data:text/html,x) `<b>`", repo);
   assert.doesNotMatch(html, /<script|onerror|javascript:|evil\.example|data:/);
@@ -39,7 +48,7 @@ test("a README's code and tables can be scrolled from the keyboard", () => {
   const html = renderReadme("```sh\nnpm start\n```\n\n| | Free | Paid |\n| --- | :-: | --- |\n| Pip | yes | no |\n\n`<pre>`", repo);
   assert.match(html, /<pre tabindex="0"><code class="language-sh">npm start/);
   assert.match(html, /<div class="readme__table" tabindex="0"><table>[^]*<\/table>\s*<\/div>/);
-  assert.match(html, /<td><\/td>\s*<th align="center">Free<\/th>/); // the empty corner isn't a heading
+  assert.match(html, /<td><\/td>\s*<th scope="col" align="center">Free<\/th>/); // the empty corner isn't a heading
   assert.match(html, /<code>&lt;pre&gt;<\/code>/);
 });
 

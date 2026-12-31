@@ -49,7 +49,7 @@ function animate(stage: HTMLElement) {
 }
 document.querySelectorAll<HTMLElement>("[data-frames]").forEach(animate);
 
-// A stage wider than its box scrolls sideways (the wide pictures on a phone, a long banner), so it takes
+// A stage wider than its box scrolls sideways (a long banner, or any picture at a big text size), so it takes
 // a tab stop while it overflows and keyboard users can scroll it with the arrow keys.
 const stages = [...document.querySelectorAll<HTMLElement>(".ascii-stage")];
 const reachable = (stage: HTMLElement) => {
@@ -64,12 +64,12 @@ document.fonts?.ready.then(() => stages.forEach(reachable));
 // The banner maker: type words, pick a font, get letters. The words and the font live in the address bar,
 // so a banner can be shared, and the terminal's `banner <words>` command opens it with the words already
 // there. The page carries its first font inline; the others are fetched (once) when someone picks one.
-const form = document.querySelector<HTMLFormElement>("[data-banner]");
+const maker = document.querySelector<HTMLElement>("[data-banner]");
 const inline = document.getElementById("banner-font");
-if (form && inline?.textContent) {
-  const input = form.querySelector<HTMLInputElement>("input")!;
-  const select = form.querySelector<HTMLSelectElement>("select")!;
-  // The output sits in its own figure beside the form, so look for it on the whole page.
+if (maker && inline?.textContent) {
+  const input = maker.querySelector("input")!;
+  const select = maker.querySelector("select")!;
+  // The output sits in its own figure under these, so look for it on the whole page.
   const stage = document.querySelector<HTMLElement>("[data-banner-out]")!;
   const out = stage.querySelector("pre")!;
   const first = inline.dataset.id ?? select.value;
@@ -108,7 +108,6 @@ if (form && inline?.textContent) {
   };
   input.addEventListener("input", () => void draw(true));
   select.addEventListener("change", () => void draw(true));
-  form.addEventListener("submit", (e) => e.preventDefault());
   void draw(false);
 }
 

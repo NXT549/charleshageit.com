@@ -90,15 +90,15 @@ const firstWords = "hello";
         banner to somebody.
       </p>
     </SectionHead>
-    <form class="panel maker js-only" data-banner>
+    <div class="panel maker js-only" role="group" aria-labelledby="banner-title" data-banner>
       <label><span class="label">Your words</span><input type="text" value={firstWords} maxlength="40" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="hello, Pip" /></label>
       <label><span class="label">Font</span><select>{FONTS.map(({ id, label }) => <option value={id}>{label}</option>)}</select></label>
-    </form>
+    </div>
     <AsciiFigure piece={{ id: "your-banner", file: "banner.sh", title: "Your banner", tint: "yellow", interval: 0, frames: [figlet(firstFont, firstWords)] }} meta="up to 40 characters" banner />
     <script type="application/json" id="banner-font" data-id={first.id} is:inline set:html={jsonForScript(firstFont)} />
   </section>
 
-  <section class="container section credits">
+  <div class="container section credits">
     <p class="hand">end of transmission</p>
     <p>
       Pip is drawn from the sprites in <a href="/projects/pip/">the Pip project</a>, and the boot log and process table come
@@ -106,7 +106,7 @@ const firstWords = "hello";
       banner fonts are FIGlet's: the Cyber fonts (by Lennert Stock, converted by Kent Nassen), Speed (Claude Martins), and
       Slant and Standard (Glenn Chappell and Ian Chai).
     </p>
-  </section>
+  </div>
 </Page>
 
 <style>

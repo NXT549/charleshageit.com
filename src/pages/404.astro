@@ -33,15 +33,15 @@ import { CONTENTS, SITE } from "../lib/site";
     </div>
     <div class="container"><Pip label="Pip, searching" hint="he's looking for it" /></div>
   </section>
-</Page>
 
-<script>
-  // Show the address they actually asked for.
-  let path = location.pathname;
-  try { path = decodeURIComponent(path); } catch { /* keep it encoded */ }
-  path = path.replace(/^\/+/, "") || "that-page";
-  for (const el of document.querySelectorAll("[data-missing]")) el.textContent = path.length > 40 ? path.slice(0, 39) + "…" : path;
-</script>
+  <script>
+    // Show the address they actually asked for.
+    let path = location.pathname;
+    try { path = decodeURIComponent(path); } catch { /* keep it encoded */ }
+    path = path.replace(/^\/+/, "") || "that-page";
+    for (const el of document.querySelectorAll("[data-missing]")) el.textContent = path.length > 40 ? path.slice(0, 39) + "…" : path;
+  </script>
+</Page>
 
 <style>
   .lost { overflow-x: clip; }

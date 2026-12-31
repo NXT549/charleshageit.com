@@ -31,19 +31,19 @@ const { meta = `${plural(count, "frame")} · ${cols}×${rows}` } = Astro.props;
     <span class="label terminal__title" aria-hidden="true">{piece.file}</span>
     {count > 1 && <button class="ascii-pause js-only" type="button" aria-pressed="false" data-pause><Icon name="pause" /><Icon name="play" /><span class="visually-hidden">Pause {piece.title}</span></button>}
   </div>
-  <div class="terminal__body ascii-body">
+  <div class="ascii-body">
     <div class="ascii-stage" data-frames data-interval={piece.interval || undefined} data-banner-out={banner || undefined} role="img" aria-label={piece.title}>
       {piece.frames.map((frame) => <pre class="ascii-frame" aria-hidden="true">{frame}</pre>)}
     </div>
-    <figcaption>
-      <div class="ascii-caption">
-        <h3 id={`art-${piece.id}`}>{piece.title}</h3>
-        <span class="label">{meta}</span>
-        {note && <span class="hand">{note}</span>}
-      </div>
-      <button class="btn btn--sm js-only" type="button" data-copy-art><Icon name="copy" /><span>copy</span><span class="visually-hidden"> {piece.title}</span></button>
-    </figcaption>
   </div>
+  <figcaption>
+    <div class="ascii-caption">
+      <h3 id={`art-${piece.id}`}>{piece.title}</h3>
+      <span class="label">{meta}</span>
+      {note && <span class="hand">{note}</span>}
+    </div>
+    <button class="btn btn--sm js-only" type="button" data-copy-art><Icon name="copy" /><span>copy</span><span class="visually-hidden"> {piece.title}</span></button>
+  </figcaption>
 </figure>
 
 <script>
@@ -51,22 +51,22 @@ const { meta = `${plural(count, "frame")} · ${cols}×${rows}` } = Astro.props;
 </script>
 
 <style>
-  .ascii-figure { margin: 0; min-width: 0; display: flex; flex-direction: column; }
+  .ascii-figure { --art-min: var(--text-xs); --side: var(--space-5); margin: 0; min-width: 0; display: flex; flex-direction: column; }
+  @media (max-width: 560px) { .ascii-figure { --side: var(--space-3); } }
+  @media (max-width: 389px) { .ascii-figure { --art-min: var(--text-2xs); } }
   .ascii-pause { display: grid; place-items: center; width: 32px; height: 32px; margin-right: -8px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--on-ink-faint); cursor: pointer; }
   .ascii-pause:hover { color: var(--on-ink); }
   .ascii-pause :global(.icon) { grid-area: 1 / 1; }
   .ascii-pause[aria-pressed="false"] :global(.icon:nth-child(2)), .ascii-pause[aria-pressed="true"] :global(.icon:first-child) { visibility: hidden; }
 
   /* Windows in a row are as tall as the tallest: the picture sits in the middle, the caption along the bottom. */
-  .ascii-body { --art-min: var(--text-xs); container-type: inline-size; flex: 1; display: grid; grid-template-rows: 1fr auto; gap: var(--space-4); min-width: 0; }
+  .ascii-body { container-type: inline-size; flex: 1; display: grid; min-width: 0; padding: var(--space-4) var(--side); }
   /* Frames share one cell, so the window never changes size. Wide pictures scroll inside it and never push the
      page; the script gives the stage a tab stop while it overflows, so keyboard users can scroll it too. */
   .ascii-stage { display: grid; align-content: center; justify-items: start; justify-items: safe center; min-width: 0; max-width: 100%; overflow-x: auto; scrollbar-width: thin; scrollbar-color: var(--on-ink-faint) transparent; padding-bottom: var(--space-1); }
   .ascii-stage[data-banner-out] { justify-items: start; }
   /* A picture is drawn as big as its window lets it be (a character of Geist Mono is 0.6em wide), within reason. */
   .ascii-frame { grid-area: 1 / 1; padding: 0; border-radius: 0; overflow: visible; background: none; font: 400 clamp(var(--art-min), 100cqi / (var(--cols) * 0.605), var(--text-xl)) / var(--leading-art) var(--font-mono); white-space: pre; }
-  @media (max-width: 560px) { .ascii-body { padding-inline: var(--space-3); } }
-  @media (max-width: 389px) { .ascii-body { --art-min: var(--text-2xs); } }
   [data-tint="cyan"] .ascii-frame { color: var(--spot-2); }
   [data-tint="yellow"] .ascii-frame { color: var(--spot); }
   [data-tint="green"] .ascii-frame { color: var(--on-ink-ok); }
@@ -74,7 +74,7 @@ const { meta = `${plural(count, "frame")} · ${cols}×${rows}` } = Astro.props;
   .is-live .ascii-frame { display: block; visibility: hidden; }
   .is-live .ascii-frame.is-on { visibility: visible; }
 
-  figcaption { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--space-2) var(--space-3); }
+  figcaption { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--space-2) var(--space-3); padding: 0 var(--side) var(--space-5); }
   .ascii-caption { display: grid; gap: var(--space-1); justify-items: start; min-width: 0; }
   .ascii-caption h3 { font: 650 var(--text-base) / 1.3 var(--font-sans); letter-spacing: 0; }
   .ascii-caption .hand { color: var(--spot); }

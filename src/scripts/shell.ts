@@ -1,5 +1,5 @@
 // The hero's terminal turns into a little shell once its intro has typed itself out.
-// Visitors can list and open projects, read about Charles and boss Pip around (`pip mint`, `pip say hi`).
+// Visitors can list and open projects, read about Charles and boss Pip around (`pip grape`, `pip say hi`).
 // Everything is built from the showcase data the page embeds in <script id="shell-data">, so new repos
 // show up here by themselves. Pip listens for "pip" events on window (src/components/Pip.astro).
 
