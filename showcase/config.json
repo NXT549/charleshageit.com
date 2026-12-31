@@ -1,27 +1,27 @@
 {
   "user": "NXT549",
   "featuredTopic": "featured",
-  "featured": ["hamster-slots", "pip", "stock-review"],
+  "featured": ["hamster-slots", "pip", "dungeon-landlord", "server-farm-tycoon", "stock-review"],
   "hide": ["charleshageit.com", "python-scripts"],
   "includeForks": false,
   "includeArchived": false,
   "repos": {
     "hamster-slots": {
+      "kind": "Idle game",
       "status": "wip",
-      "ascii": "slots",
       "pop": "lemon",
-      "blurb": "A cute pixel-art idle slot machine, powered by a hamster on a wheel. Spin the reels, win (pretend) coins, buy upgrades and teach your hamster to run the wheel by itself. Then retire to the Big Cage, grow the Family Tree and eventually open a whole hamster casino.",
-      "highlights": ["Eight slot machines, a jackpot wheel and a card gamble", "Every sprite and sound is made in code, no game engine"],
+      "ascii": "slots",
+      "blurb": "A pixel-art slot machine, powered by a hamster on a wheel. Spin the reels, win (pretend) coins and teach your hamster to run the wheel without you. Then retire to the Big Cage, grow a Family Tree and, eventually, open a whole hamster casino.",
       "live": "https://nxt549.github.io/hamster-slots/",
       "embed": true,
       "image": "./img/hamster-slots.webp",
       "imageAlt": "Hamster Slots: a BIG WIN on the Snack Stacker, with coins flying everywhere",
-      "imageWidth": 1200,
-      "imageHeight": 630,
-      "frameworks": ["vite"],
+      "shots": [
+        {"image": "./img/hamster-slots-start.webp", "alt": "The first screen: a hamster in its wheel beside a two-reel machine called Old Clunky, with a shop full of upgrades on the right", "caption": "Everyone starts with Old Clunky and 100 coins."}
+      ],
       "does": [
         {"title": "Spin the reels", "text": "Eight slot machines, from Old Clunky to the Hamster Maze, with wilds, free spins, a jackpot wheel and a card gamble. All the coins are pretend."},
-        {"title": "Upgrade everything", "text": "Payouts, auto-spin, Luck and new symbols for the hamster and every machine. The Hamster Helper buys the cheap ones for you."},
+        {"title": "Upgrade everything", "text": "Payouts, auto-spin, Luck and new symbols, for the hamster and every machine. The Hamster Helper buys the cheap ones for you."},
         {"title": "Retire and start again", "text": "Retire to the Big Cage, plant Heirloom Seeds in the Family Tree and, one day, move the whole family to a new colony for perks that last forever."},
         {"title": "Open a casino", "text": "Roulette, blackjack and a hamster derby for pretend chips, then your own Family Casino that earns Takings while you're away."},
         {"title": "Never get lost", "text": "A little guide tells you what to try next, and every new thing gets a brass padlock that springs open."}
@@ -34,13 +34,13 @@
       ]
     },
     "pip": {
+      "kind": "Desktop pet",
       "status": "done",
-      "ascii": "pip-boot",
       "pop": "cherry",
       "scene": "desk",
       "note": "that's him\nup the top too!",
-      "blurb": "A tiny pixel-art jellybean who lives on your desktop. Pip trots about on four stubby legs, climbs the edges of your screen, naps when you wander off and keeps a gentle eye on your breaks, your Pomodoros and whether you've had any water lately. He's a desktop pet, not a productivity nag. (That's him walking around up the top, too.)",
-      "highlights": ["Nine flavours, from cherry to candy cane", "Never steals focus or blocks your screen"],
+      "ascii": "pip-boot",
+      "blurb": "A tiny pixel-art jellybean who lives on your desktop. Pip trots about on four stubby legs, climbs the edges of your screen, naps when you wander off and keeps a gentle eye on your breaks, your Pomodoros and whether you've had any water lately. He's a pet, not a productivity nag.",
       "image": "./img/pip-icon.png",
       "imageAlt": "Pip, a cherry-red pixel jellybean with four stubby legs",
       "imageWidth": 256,
@@ -49,7 +49,7 @@
       "platforms": ["windows", "macos"],
       "frameworks": ["electron"],
       "does": [
-        {"title": "Lives on your desktop", "text": "Pip trots along the bottom of your screen, climbs the edges, naps when you wander off and greets you when you're back."},
+        {"title": "Lives on your desktop", "text": "Pip trots along the bottom of your screen, climbs the edges, naps when you wander off and greets you when you're back. He never steals focus."},
         {"title": "Reacts to you", "text": "Hover and hearts pop, click for a remark, double-click for a snack, drag him about. Click him five times fast and he huffs off."},
         {"title": "Looks after you", "text": "A gentle Pomodoro timer, break reminders and a nudge to drink water, with a four-week calendar of how you did. Never a nag."},
         {"title": "Dresses for the season", "text": "Nine flavours, from cherry to candy cane, and he wears bubblegum in February, pumpkin in October and candy cane in December."}
@@ -61,25 +61,82 @@
         {"title": "He notices you", "text": "Activity is read from the system's idle time every ten seconds. Five quiet minutes and he curls up to sleep; any movement wakes him within a second."}
       ]
     },
-    "stock-review": {
-      "pop": "lime",
-      "ascii": "market",
-      "highlights": ["A dark Live board that fills in ticker by ticker", "Missing numbers stay blank, never made up"],
-      "image": "./img/stock-review.svg",
-      "imageAlt": "A sketch of the Stock Review live board: a list of watchlists on the left, a table filling in ticker by ticker, and Run and Copy for AI buttons",
-      "imageWidth": 1200,
-      "imageHeight": 630,
+    "dungeon-landlord": {
+      "title": "Freehold",
+      "kind": "Colony game",
+      "status": "done",
+      "pop": "pumpkin",
+      "blurb": "A medieval colony, run at a profit. Lease an island from the Crown, settle it, feed it and sell what it makes, until you can buy the place outright. There's nobody to fight, except winter and your own accounts.",
+      "live": "https://nxt549.github.io/dungeon-landlord/",
+      "embed": true,
+      "image": "./img/freehold.webp",
+      "imageAlt": "Freehold's title screen: five little officials in front of a castle under a red sunburst, a TO LET sign, and a hex-tiled island in a teal sea",
+      "shots": [
+        {"image": "./img/freehold-autumn.webp", "alt": "Freehold in autumn: the island's woods turn orange around a village of 44, with the Build page open at food", "caption": "Autumn, with 44 people to feed and winter on the way."},
+        {"image": "./img/freehold-accounts.webp", "alt": "Freehold's Accounts page beside the island: a profit and loss with the store, merchants, caravans, rent and tolls listed for the last two seasons", "caption": "The books are real. Point at any figure and it shows its working."}
+      ],
       "does": [
-        {"title": "Ranks a whole market", "text": "Point it at a watchlist, an index or about a thousand names across the world and it scores every stock from 0 to 100."},
-        {"title": "No AI, no guessing", "text": "Scoring is plain Python: the same data in always gives the same ranks out. Missing numbers stay blank, they are never made up."},
-        {"title": "Writes one tidy file", "text": "The whole ranked universe lands in a single compact Markdown file, built to hand to an AI of your choice for a second opinion."},
-        {"title": "Checks itself", "text": "Every run is stored by date and a backtest asks whether higher scores ever really came before higher returns."}
+        {"title": "Settle an island", "text": "Farms, mills, taverns, smithies: 21 kinds of building and 120 hexes, one building to a hex. Where you put each one matters."},
+        {"title": "Work five markets", "text": "Twelve goods, all on supply and demand, in your own town and four others. Sell too much of anything and you've talked its price down."},
+        {"title": "Keep the books", "text": "Set the wages, rent and tolls, borrow from lenders who compound daily, then read it all back as a profit and loss."},
+        {"title": "Get through winter", "text": "The days are short, nothing grows, and a night takes eight times the firewood it does in summer. There may also be a plague. Or a wedding."},
+        {"title": "Buy it off the King", "text": "Win with a Royal Charter or by being worth 30,000 marks. It takes an hour or so, with pauses to think."}
       ],
       "how": [
-        {"title": "Collect", "text": "It pulls prices and fundamentals for your list from yfinance, caching per ticker per day and retrying politely when Yahoo pushes back.", "note": "just run it again to fill gaps"},
-        {"title": "Rank", "text": "Each metric becomes a 0 to 100 percentile against the rest of the universe. Fundamentals are ranked within their sector, so banks are not judged against software."},
-        {"title": "Score", "text": "Category scores (fundamentals, technicals, momentum, analyst) are weighted into one number. If a stock is missing something, its weight is shared out over what it does have."},
-        {"title": "Report and backtest", "text": "Everything goes into one Markdown file and a date-stamped database, and `run_backtest.py` tests whether the score predicted anything."}
+        {"title": "The rules stand alone", "text": "Every rule of the game is in `src/sim/`, with no browser in it. Same seed, same moves, same game.", "note": "which makes it easy to test"},
+        {"title": "A bot plays it first", "text": "The balance is settled by playing whole games without a screen: a dozen at a time, nine years each, by bots that know what they're doing and bots that don't."},
+        {"title": "The art is code", "text": "Every building, tree and face is drawn by `src/render/`, and the music comes from the browser's own synthesiser. The only thing brought in is the typeface."},
+        {"title": "It all stays with you", "text": "No server, no account and no network calls. It saves itself every 20 seconds, and a code in Settings moves your colony to another browser."}
+      ]
+    },
+    "server-farm-tycoon": {
+      "kind": "Tycoon game",
+      "status": "done",
+      "pop": "blueberry",
+      "blurb": "From a tower PC in the basement to a data centre that runs itself. You start out hosting a friend's small online game from your parents' house. Every chore you do by hand teaches a script to do it for you, so the job is to write yourself out of the job.",
+      "live": "https://nxt549.github.io/server-farm-tycoon/",
+      "embed": true,
+      "image": "./img/server-farm-tycoon.webp",
+      "imageAlt": "Server Farm Tycoon: a Windows 98-style desktop with a pixel-art room of 40 server racks, in the middle of a heatwave",
+      "shots": [
+        {"image": "./img/server-farm-tycoon-scripts.webp", "alt": "The Automation window: a list of scripts with their levels and fees, six of them running, and Auto-repair described as twelve lines of bash", "caption": "Six chores that nobody does by hand any more."},
+        {"image": "./img/server-farm-tycoon-start.webp", "alt": "The welcome window over an empty basement, with a strip of pixel art running from a house to a robot", "caption": "Day one: an empty basement and $3,500."}
+      ],
+      "does": [
+        {"title": "Outgrow the basement", "text": "Six eras, from a wire shelf and a box fan to a garage, a data hall and sites around the world. Each one has its own room and its own problem."},
+        {"title": "Automate the chores", "text": "Repair servers, service them or sign up clients by hand enough times and you learn the script that does it. Get every script to its last level and it's lights out."},
+        {"title": "Learn the hard way", "text": "Racks draw power and make heat. Run them hot and you learn about fan walls; trip the power and you learn about PDUs."},
+        {"title": "Take the calls", "text": "Every few days somebody wants a decision, like the crypto miner who'd like the whole floor. Each answer says plainly what it'll do."},
+        {"title": "Work like it's 1998", "text": "The game is a desktop of programs with a Start menu, a taskbar and balloon tips, all in pixel art."}
+      ],
+      "how": [
+        {"title": "Three layers", "text": "`content/` is the data, `core/` is the simulation and `app/` is the only part that knows about browsers. Commands go in, events come out."},
+        {"title": "A bot runs the company", "text": "The balance bot plays 20 companies for 2,000 days each, then prints how the pacing compares with the plan.", "note": "it's never once asked for a raise"},
+        {"title": "It's one file", "text": "The whole game builds to a single HTML file. Double-click it and it runs, offline, with nothing to install."},
+        {"title": "It hums", "text": "The hum of the room follows your power load. That, the fans and the alarms are all synthesised, so there are no sound files."}
+      ]
+    },
+    "stock-review": {
+      "kind": "Windows app",
+      "status": "done",
+      "pop": "lime",
+      "ascii": "market",
+      "blurb": "A whole market's numbers in one tidy file. Pick a list of stocks and press Run. It fetches the figures, shows every ticker as it lands and writes a report to read yourself or hand to an AI. There's no AI in the app, and if a number is missing it says so.",
+      "hideReadme": true,
+      "image": "./img/stock-review.svg",
+      "imageAlt": "A sketch of the Stock Review window: a list of watchlists on the left, a table filling in ticker by ticker, and Run and Copy for AI buttons",
+      "does": [
+        {"title": "Takes any list", "text": "An index, a sector, a whole market, or just the tickers you type in."},
+        {"title": "Fetches the figures", "text": "Price, size, valuation, growth, dividends, momentum and what the analysts reckon, all from Yahoo Finance. Asked to slow down, it waits and tries again."},
+        {"title": "Never makes one up", "text": "A missing number stays blank, and a ticker it couldn't fetch is named in the report instead of quietly dropped."},
+        {"title": "Writes one tidy file", "text": "A compact table with a legend, made to be dropped into an AI chat. It does CSV and JSON too."},
+        {"title": "Puts on a show", "text": "A live table, a mosaic with a square for every ticker, and a little rocket on the progress bar. The Classic window has 13 channels of ASCII art instead."}
+      ],
+      "how": [
+        {"title": "One engine, three windows", "text": "The main app, the Classic window and the command line all run the same code and write the same report."},
+        {"title": "It remembers", "text": "Progress is saved as it goes. If Yahoo gets fed up halfway through a big list, run it again and it fills in the gaps.", "note": "just press Run again"},
+        {"title": "There's a scorer too", "text": "For the curious, the repo has a second tool that ranks every stock from 0 to 100 against the rest. It's plain Python, so the same numbers always give the same ranks."},
+        {"title": "It marks its own homework", "text": "Every scored run is kept by date, and `run_backtest.py` checks whether higher scores ever came before higher returns. None of it is financial advice."}
       ]
     }
   }
