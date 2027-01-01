@@ -1,0 +1,7 @@
+---
+// A terminal prompt: you@workshop:~$ (just ~$ on a phone). src/scripts/shell.ts prints the same one.
+interface Props { who?: string }
+const { who = "you" } = Astro.props;
+---
+
+<span class="prompt"><span class="prompt__host">{who}@workshop:</span><span class="prompt__path">~</span><span class="prompt__sym">$</span></span>

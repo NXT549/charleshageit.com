@@ -1,95 +1,141 @@
 ---
+// The front cover: the headline, who's talking and what to play, a terminal you can type in, Pip on his runway
+// and a ticker of what gets made here.
+import Icon from "./Icon.astro";
 import Pip from "./Pip.astro";
-import StatusBadge from "./StatusBadge.astro";
-import { getShowcase } from "../lib/showcase";
+import Prompt from "./Prompt.astro";
+import Screen from "./Screen.astro";
+import Time from "./Time.astro";
+import { getCatalogue, getIssue, getShowcase, projectPath } from "../lib/showcase";
+import { inWords, jsonForScript } from "../lib/format";
 import type { ShellData } from "../scripts/shell";
 
-const data = await getShowcase();
-const byName = new Map(data.repos.map((r) => [r.name, r]));
-// The featured repos, in the order showcase/config.json lists them: the hero's jump-links.
-const top = data.featured.map((name) => byName.get(name)).filter((r) => r !== undefined);
+const { user, facets, repos } = await getShowcase();
+const projects = await getCatalogue();
+const games = projects.filter((p) => p.playable);
+const latest = repos.find((p) => p.commits.length);
 
-// What the terminal knows about: every project on the page, featured ones first (src/scripts/shell.ts).
-const firstSentence = (text: unknown) => /^(.+?[.!?])(\s|$)/.exec(String(text ?? "").trim())?.[1] ?? String(text ?? "").trim();
+// What the terminal knows about (src/scripts/shell.ts).
 const shell: ShellData = {
-  github: data.user.url,
-  // What `neofetch` prints about the workshop.
-  facts: {
-    shipped: data.repos.filter((r) => r.status === "done").length,
-    languages: data.facets.languages.slice(0, 3).map((f) => f.label),
-  },
-  projects: [...top, ...data.repos.filter((r) => !r.featured)].map((r) => ({
-    name: r.name,
-    title: r.title,
-    tagline: firstSentence(r.blurb || r.description),
-    url: r.url,
-    live: r.homepage,
-    featured: r.featured,
-    downloads: ((r.release as { downloads?: { label: string }[] } | null)?.downloads ?? []).map((d) => d.label),
+  os: `WorkshopOS ${await getIssue()} (riso edition)`,
+  github: user.url,
+  shipped: projects.filter((p) => p.status === "done").length,
+  languages: facets.languages.slice(0, 3).map((f) => f.label),
+  projects: projects.map((p) => ({
+    name: p.name,
+    title: p.title,
+    tagline: p.tagline,
+    live: p.homepage,
+    downloads: (p.release?.downloads ?? []).map((d) => d.label),
   })),
 };
-// What the workshop makes, for the ticker under the hero.
-const ticker = ["Idle games", "Desktop pets", "Built with AI", "ASCII art", "Pixel hamsters", "Stock rankers", "Made for fun"];
-// JSON inside <script> must not be able to close the tag.
-const shellJson = JSON.stringify(shell).replace(/</g, "\\u003c");
+
+// What the workshop makes.
+const ticker = ["Idle games", "Desktop pets", "Pixel hamsters", "Medieval accounting", "ASCII art", "Imaginary servers", "Built with AI", "Made for fun"];
 ---
 
-<div class="hero-wrap">
-  <section class="hero container">
-    <div class="hero__head">
-      <StatusBadge user={data.user} />
-      <p class="eyebrow">No. 01 · Things I've vibe-coded</p>
-      <h1>I make little things <span class="bean-word">for fun.</span></h1>
-    </div>
+<section class="hero">
+  <div class="container hero__cover">
+    <h1 class="headline">I make little things <span class="bean-word">for fun.</span></h1>
     <div class="hero__copy">
       <p class="lede">
-        Hi, I'm <strong>Charles</strong>. These are the projects I've <strong>vibe-coded</strong>: a slot machine
-        run by a hamster, a jellybean who lives on your desktop, a stock ranker, a lot of ASCII art and whatever I'm tinkering with next.
-        Some are finished, some are very much not.
+        Hi, I'm <strong>Charles</strong>. These are the things I've <strong>vibe-coded</strong>: a slot machine run by a
+        hamster, a jellybean who lives on your desktop, a medieval colony with a proper set of accounts.
       </p>
-      <nav class="hero-jump" aria-label="Jump to a project">
-        <a class="btn btn--primary" href="#projects">See the projects</a>
-        {top.map((repo) => <a class="btn btn--ghost btn--sm" href={`#project-${repo.name}`}>{repo.title}</a>)}
-        <a class="btn btn--ghost btn--sm" href="#workbench">Everything else</a>
-      </nav>
+      <a class="btn btn--primary" href="#projects">See the projects</a>
+      {games.length > 0 && (
+        <div class="hero__play">
+          <p class="label" id="play-title">Or play {games.length === 1 ? "one" : `one of ${inWords(games.length)}`} right now</p>
+          <ul class="actions" aria-labelledby="play-title">
+            {games.map((p) => <li><a class="btn btn--sm" href={p.homepage}><Icon name="play" />{p.title}</a></li>)}
+          </ul>
+        </div>
+      )}
     </div>
 
-    <div class="hero-art">
-      <div class="terminal">
-        <div class="terminal__bar">
-          <span class="terminal__dots" aria-hidden="true"><i></i><i></i><i></i></span>
-          <span class="terminal__title">charles@workshop: ~</span>
-        </div>
-        <div class="terminal__body" data-shell>
-          <p class="terminal__line"><span class="prompt">charles@workshop<span class="prompt__path">:~</span><span class="prompt__sym">$</span></span><span class="type" style="--chars: 6; --delay: 0.3s">whoami</span></p>
-          <p class="terminal__line terminal__out reveal" style="--delay: 0.75s">charles · vibe-coder · makes things for fun</p>
-          <p class="terminal__line reveal" style="--delay: 1.1s"><span class="prompt">charles@workshop<span class="prompt__path">:~</span><span class="prompt__sym">$</span></span><span class="type" style="--chars: 13; --delay: 1.3s">ls ~/projects</span></p>
-          <p class="terminal__line terminal__out reveal" style="--delay: 2.15s">{top.map((repo, i) => <Fragment>{i > 0 && "\u00a0 "}<a href={`#project-${repo.name}`}>{repo.name}/</a></Fragment>)}</p>
-          <div class="terminal__line reveal" style="--delay: 2.45s" data-shell-prompt><span class="prompt">you@workshop<span class="prompt__path">:~</span><span class="prompt__sym">$</span></span><span class="cursor" aria-hidden="true"></span></div>
-        </div>
-      </div>
-      <span class="burst" aria-hidden="true"><span><b>100%</b>vibe-coded</span></span>
-    </div>
-  </section>
-
-  <div class="container runway">
-    <Pip label="Fig. 1 · Pip, jellybean" hint="click him to change the ink" />
+    <Screen title="charles@workshop: ~" shell>
+      <p class="terminal__line"><Prompt who="charles" /><span class="type" style="--chars: 6; --delay: 0.2s">whoami</span></p>
+      <p class="terminal__line terminal__out reveal" style="--delay: 0.6s">charles · vibe-coder · makes things for fun</p>
+      <p class="terminal__line reveal" style="--delay: 0.8s"><Prompt who="charles" /><span class="type" style="--chars: 13; --delay: 0.95s">ls ~/projects</span></p>
+      <p class="terminal__line terminal__out reveal" style="--delay: 1.75s">{projects.map((p) => <><a href={projectPath(p)}>{p.name}/</a>{"  "}</>)}</p>
+      {latest && (
+        <>
+          <p class="terminal__line reveal" style="--delay: 1.95s"><Prompt who="charles" /><span class="type" style="--chars: 10; --delay: 2.1s">git log -1</span></p>
+          <p class="terminal__line terminal__out reveal" style="--delay: 2.75s">{latest.commits[0].message} <span class="shell__dim">({latest.title}, <Time iso={latest.commits[0].date} />)</span></p>
+        </>
+      )}
+      <div class="terminal__line reveal" style="--delay: 2.95s" data-shell-prompt><Prompt /><span class="cursor" aria-hidden="true"></span></div>
+      <Fragment slot="burst"><b>100%</b>vibe-coded</Fragment>
+    </Screen>
   </div>
 
-  {/* The words run past twice so the loop has no seam; the second run is hidden from screen readers. */}
+  <div class="container"><Pip label="Pip, a jellybean" hint="click him to change the ink" /></div>
+
+  {/* The words are there twice so the band never runs out; the second run is hidden from screen readers. */}
   <div class="ticker">
-    <div class="ticker__track">
-      {[false, true].map((again) => (
-        <ul aria-hidden={again ? "true" : undefined}>
-          {ticker.map((word) => <li>{word}</li>)}
-        </ul>
-      ))}
-    </div>
+    {[false, true].map((again) => <ul aria-hidden={again ? "true" : undefined}>{ticker.map((word) => <li>{word}</li>)}</ul>)}
   </div>
-</div>
+</section>
 
-<script type="application/json" id="shell-data" set:html={shellJson} />
-
+<script type="application/json" id="shell-data" is:inline set:html={jsonForScript(shell)} />
 <script>
   import "../scripts/shell";
 </script>
+
+<style>
+  .hero { overflow-x: clip; }
+  .hero__cover { display: grid; gap: var(--space-6) var(--space-8); align-items: start; padding-block: var(--space-7) var(--space-7); }
+  h1 { font-size: var(--text-4xl); }
+  .hero__copy { display: grid; gap: var(--space-5); justify-items: start; }
+  .hero__play { display: grid; gap: var(--space-3); }
+  .hero__play ul { list-style: none; margin: 0; padding: 0; }
+  @media (min-width: 980px) {
+    .hero__cover { grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr); padding-top: var(--space-8); }
+    h1 { grid-column: 1 / -1; }
+    .hero__copy { padding-top: var(--space-6); }
+  }
+
+  /* A band of ink the width of the page, at a slight angle. It slides past as the page scrolls. */
+  .ticker { display: flex; width: 104%; margin: var(--space-6) -2% 0; rotate: -1.1deg; background: var(--ink); color: var(--on-ink); overflow: hidden; }
+  .ticker ul { flex: none; list-style: none; margin: 0; padding: 15px 0; display: flex; }
+  .ticker li { display: flex; align-items: center; font: italic 800 clamp(1.4rem, 1rem + 1.7vw, 2.2rem) / 1 var(--font-display); letter-spacing: var(--tracking-snug); white-space: nowrap; }
+  .ticker li::after { content: ""; width: 0.62em; height: 0.42em; margin-inline: 0.75em; border-radius: var(--radius-bean); background: var(--spot); rotate: -18deg; }
+  .ticker li:nth-child(even)::after { background: var(--spot-2); rotate: 14deg; }
+  @supports (animation-timeline: view()) {
+    @media (prefers-reduced-motion: no-preference) {
+      .ticker ul { animation: ticker linear both; animation-timeline: var(--timeline, --band); }
+      .ticker { view-timeline: --band; }
+    }
+  }
+  @keyframes ticker { to { translate: -40% 0; } }
+  @media print { .ticker { display: none; } }
+</style>
+
+<style is:global>
+  /* The terminal turns into a shell you can type in (src/scripts/shell.ts). It keeps a fixed height and scrolls,
+     so typing never shoves the rest of the hero around. */
+  .shell { --lines: 10; height: calc(var(--lines) * 1.75em + var(--space-4) + var(--space-5)); overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--on-ink-faint) transparent; }
+  @media (max-width: 560px) { .shell { --lines: 12; } }
+  .js .shell { cursor: text; }
+  .shell.is-typed :is(.type, .reveal) { animation: none; }
+  /* the prompt sits a little clear of the line above, which may be a row of links */
+  .shell [data-shell-prompt] { display: flex; align-items: baseline; margin-top: var(--space-1); }
+  .shell__form { flex: 1; min-width: 0; display: flex; position: relative; }
+  .shell__input {
+    flex: 1; min-width: 0; padding: 0; margin: 0; border: 0; border-radius: 0; outline: 0; background: transparent;
+    font: inherit; color: var(--on-ink); caret-color: var(--spot); caret-shape: block;
+  }
+  .shell__input::placeholder { color: var(--on-ink-faint); opacity: 1; }
+  .shell__input:placeholder-shown:not(:focus) { text-indent: 1.4ch; }
+  .shell__form .cursor { position: absolute; left: 0; top: 0.3em; pointer-events: none; }
+  .shell__input:focus ~ .cursor, .shell__input:not(:placeholder-shown) ~ .cursor { display: none; }
+  .shell__form:focus-within { box-shadow: 0 2px 0 -0.5px var(--spot); }
+  .shell__em { font-weight: 600; color: var(--spot); }
+  .shell__dim { color: var(--on-ink-faint); }
+  .shell__err { color: var(--on-ink-alert); }
+  .shell__err .shell__em { color: var(--on-ink); }
+  .shell__art { color: var(--spot); }  /* the little Pip that `neofetch` draws */
+  .shell__ok { color: var(--on-ink-ok); }
+  /* Phones zoom into inputs smaller than 16px. */
+  @media (pointer: coarse) { .shell__input { font-size: 16px; } }
+</style>

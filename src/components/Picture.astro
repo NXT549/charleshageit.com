@@ -1,0 +1,31 @@
+---
+// A project's picture. If there's a smaller copy beside it in public/img/ (freehold-720.webp next to
+// freehold.webp), browsers that only need that one get it.
+import { existsSync } from "node:fs";
+import { join } from "node:path";
+import type { Picture } from "../lib/showcase";
+
+interface Props {
+  picture: Picture;
+  /** How wide it's shown, for the browser's choice of copy. */
+  sizes: string;
+  /** On screen when the page opens: fetch it first instead of waiting for it to scroll near. */
+  eager?: boolean;
+}
+
+const { picture: { src, alt, width, height }, sizes, eager = false } = Astro.props;
+const small = src.replace(/(\.\w+)$/, "-720$1");
+const srcset = existsSync(join(process.cwd(), "public", small)) ? `${small} 720w, ${src} ${width}w` : undefined;
+---
+
+<img
+  src={src}
+  srcset={srcset}
+  sizes={srcset && sizes}
+  alt={alt}
+  width={width}
+  height={height}
+  loading={eager ? "eager" : "lazy"}
+  fetchpriority={eager ? "high" : undefined}
+  decoding="async"
+/>

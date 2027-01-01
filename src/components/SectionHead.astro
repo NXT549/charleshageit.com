@@ -1,0 +1,36 @@
+---
+// The top of a section: its number and name on a rule, something current on the right (the "aside" slot),
+// then the headline.
+import { CONTENTS, type Section } from "../lib/site";
+
+interface Props {
+  /** The page this section belongs to, which gives it its number and name. */
+  section?: Section;
+  /** Or a name of its own. */
+  label?: string;
+  /** The h2's id, for the section's aria-labelledby. */
+  id: string;
+}
+const { section, id } = Astro.props;
+const { number, label } = section ? CONTENTS[section] : { number: undefined, label: Astro.props.label };
+---
+
+<header class="section-head" data-rise>
+  <div class="section-head__rule">
+    <p class="label">{number && <span class="num">{number}</span>}{label}</p>
+    {Astro.slots.has("aside") && <p class="label"><slot name="aside" /></p>}
+  </div>
+  <h2 id={id}><slot /></h2>
+  <slot name="after" />
+</header>
+
+<style>
+  .section-head { display: grid; gap: var(--space-5); margin-bottom: var(--space-7); }
+  .section-head__rule {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-5);
+    padding-top: var(--space-3); border-top: var(--rule);
+  }
+  .label:first-child { display: flex; align-items: center; gap: 10px; }
+  h2 { max-width: 18ch; }
+  @media (max-width: 640px) { .section-head { gap: var(--space-4); margin-bottom: var(--space-6); } }
+</style>

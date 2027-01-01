@@ -1,80 +1,131 @@
 ---
-// The colophon: what the site is printed in, the ink picker (nine jellybeans, one per flavour of Pip),
-// and the workshop's name as big as the page. Pip stands on its top edge to take you back up.
+// The colophon: what the site is printed in, the contents again, the ink picker (nine jellybeans, one per flavour
+// of Pip) and the workshop's name as big as the page. Pip stands on its top edge to take you back up.
 import SPRITES from "./pip-sprites.js";
 import PipIcon from "./PipIcon.astro";
+import { CONTENTS, SITE } from "../lib/site";
 
 interface Props {
-  /** This page's number in the catalogue. */
-  sheet?: string;
+  /** What this page is called: "Page 03". */
+  sheet: string;
 }
-
-const { sheet = "01–04" } = Astro.props;
+const { sheet } = Astro.props;
 const flavours = Object.keys(SPRITES.flavors);
 ---
 
-<footer class="site-footer">
-  <a class="footer-pip" href="#top"><PipIcon size={64} /><span class="hand">back to the top!</span></a>
-  <div class="ink-block footer-ink">
-  <div class="container colophon">
-    <div class="colophon__print">
-      <h2>Colophon</h2>
-      <p>
-        Printed in licorice and <b data-ink-name>cherry</b> on vanilla stock. Set in Fraunces, Geist and Geist Mono.
-        Drawn by Charles, with too many snacks.
-      </p>
-      <div class="colour-bar" aria-hidden="true">
-        <i style="--c: var(--spot)"></i><i style="--c: var(--spot-2)"></i><i style="--c: var(--on-ink-faint)"></i>
+<footer>
+  <a class="footer-pip" href="#top" data-rise><PipIcon size={64} /><span class="hand">back to the top!</span></a>
+  <div class="ink-block">
+    <div class="container colophon">
+      <div class="colophon__print">
+        <h2 class="label">Colophon</h2>
+        <p>
+          Printed in licorice and <b data-ink-name>cherry</b> on vanilla stock. Set in Fraunces, Geist and Caveat.
+          Drawn by Charles, with too many snacks.
+        </p>
+        {/* the colour bar a printer leaves in the margin: both inks, and where they overlap */}
+        <div class="colour-bar" aria-hidden="true"><i style="--c: var(--spot)"></i><i style="--c: var(--spot-2)"></i><i style="--c: var(--on-ink-faint)"></i></div>
+      </div>
+      <nav aria-labelledby="contents-title">
+        <h2 class="label" id="contents-title">Contents</h2>
+        <ul>{Object.values(CONTENTS).map(({ label, href }) => <li><a href={href}>{label}</a></li>)}</ul>
+      </nav>
+      <div>
+        <h2 class="label">Elsewhere</h2>
+        <ul>
+          <li><a href={SITE.githubUrl}>GitHub</a></li>
+          <li><a href={SITE.repoUrl}>This site's code</a></li>
+        </ul>
+      </div>
+      <div class="colophon__inks">
+        <h2 class="label" id="inks-title">Pick an ink</h2>
+        <div class="inks js-only" role="group" aria-labelledby="inks-title">
+          {flavours.map((name) => (
+            <button type="button" data-ink={name} aria-pressed={name === "cherry" ? "true" : "false"} style={`--bean: var(--${name})`} title={name}><span class="visually-hidden">Print the site in {name}</span></button>
+          ))}
+        </div>
+        <noscript><p>The ink picker needs JavaScript. This printing is cherry.</p></noscript>
       </div>
     </div>
-    <div>
-      <h2 id="inks-title">Pick an ink</h2>
-      <div class="inks" role="group" aria-labelledby="inks-title" data-inks hidden>
-        {
-          flavours.map((name) => (
-            <button class="inks__bean" type="button" data-ink={name} aria-pressed={name === "cherry" ? "true" : "false"} style={`--bean: var(--${name})`} title={name}>
-              <span class="visually-hidden">Print the site in {name}</span>
-            </button>
-          ))
-        }
-      </div>
-      <noscript><p>The ink picker needs JavaScript. This printing is cherry.</p></noscript>
-    </div>
-    <div>
-      <h2>Elsewhere</h2>
-      <ul>
-        <li><a href="https://github.com/NXT549">GitHub</a></li>
-        <li><a href="https://github.com/NXT549/charleshageit.com">This site's code</a></li>
-        <li><a href="/log/">The workshop log</a></li>
-      </ul>
-    </div>
-  </div>
-  <div class="container">
-    <p class="footer-base"><span>Charles's Workshop</span><span>Page {sheet}</span></p>
-  </div>
-  <p class="wordmark" aria-hidden="true">Charles's Workshop</p>
+    <p class="footer-base label"><span>{SITE.name}</span><span>{sheet}</span></p>
+    <p class="wordmark" aria-hidden="true">{SITE.name}</p>
   </div>
 </footer>
 
 <script>
   import { centreOf, currentFlavour, setFlavour } from "../scripts/flavour";
 
-  // The ink picker, and every place the page names the ink it's printed in.
-  const picker = document.querySelector<HTMLElement>("[data-inks]");
-  const beans = picker ? [...picker.querySelectorAll<HTMLButtonElement>("[data-ink]")] : [];
+  // The ink picker, the button in the dateline that moves on to the next ink, and every place that names the ink.
+  const beans = [...document.querySelectorAll<HTMLButtonElement>("[data-ink]")];
+  const at = (name: string) => Math.max(0, beans.findIndex((bean) => bean.dataset.ink === name)); // cherry, if it's unknown
   const show = (name: string) => {
-    // An unknown flavour prints in cherry (tokens.css), so say cherry.
-    const known = beans.some((b) => b.dataset.ink === name) ? name : "cherry";
-    beans.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.ink === known)));
-    document.querySelectorAll("[data-ink-name]").forEach((el) => { el.textContent = known === "candycane" ? "candy cane" : known; });
+    const on = beans[at(name)];
+    beans.forEach((bean) => bean.setAttribute("aria-pressed", String(bean === on)));
+    const ink = on.dataset.ink === "candycane" ? "candy cane" : on.dataset.ink!;
+    document.querySelectorAll("[data-ink-name]").forEach((el) => { el.textContent = ink; });
   };
-  if (picker) {
-    picker.hidden = false;
-    picker.addEventListener("click", (e) => {
-      const bean = (e.target as Element).closest<HTMLButtonElement>("[data-ink]");
-      if (bean?.dataset.ink) setFlavour(bean.dataset.ink, centreOf(bean));
-    });
-  }
+  beans.forEach((bean) => bean.addEventListener("click", () => setFlavour(bean.dataset.ink!, centreOf(bean))));
+  document.querySelector("[data-next-ink]")?.addEventListener("click", (e) => {
+    setFlavour(beans[(at(currentFlavour()) + 1) % beans.length].dataset.ink!, centreOf(e.currentTarget as Element));
+  });
   window.addEventListener("flavourchange", (e) => show((e as CustomEvent<string>).detail));
   show(currentFlavour());
 </script>
+
+<style>
+  footer { margin-top: var(--space-9); }
+  .footer-pip {
+    display: flex; align-items: flex-end; justify-content: center; gap: var(--space-3);
+    width: fit-content; height: 72px; margin: 0 auto; padding-inline: var(--space-2);
+    text-decoration: none;
+  }
+  .footer-pip:hover { background: none; }
+  .footer-pip .hand { --rot: -4deg; margin-bottom: 6px; color: var(--ink); }
+  .footer-pip :global(.pip-icon) { flex: none; transition: transform var(--dur) var(--ease-bounce); }
+  .footer-pip:hover :global(.pip-icon), .footer-pip:focus-visible :global(.pip-icon) { transform: translateY(-8px) rotate(-8deg); }
+  .footer-pip.is-in :global(.pip-icon) { animation: pip-hop 0.9s var(--ease-out) calc(var(--in-delay, 0s) + 0.2s) backwards; }
+  @keyframes pip-hop {
+    0% { transform: translateY(24px) scale(1, 0.6); opacity: 0; }
+    35% { transform: translateY(-18px) scale(0.9, 1.1); opacity: 1; }
+    60% { transform: translateY(0) scale(1.15, 0.85); }
+    80% { transform: translateY(-5px) scale(1); }
+  }
+
+  .ink-block { --measure: calc(min(100cqi, var(--container)) - 2 * var(--gutter)); container-type: inline-size; border-radius: 0; overflow: clip; }
+  .colophon { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-6) var(--space-5); padding-block: var(--space-7) var(--space-6); }
+  .colophon__print, .colophon__inks { grid-column: 1 / -1; }
+  @media (min-width: 860px) {
+    .colophon { grid-template-columns: minmax(0, 1fr) auto auto auto; column-gap: var(--space-8); }
+    .colophon__print, .colophon__inks { grid-column: auto; }
+  }
+  .colophon h2 { margin-bottom: var(--space-3); }
+  .colophon p { color: var(--on-ink-soft); max-width: 44ch; }
+  .colophon__print b { font-weight: 600; color: var(--spot); }
+  .colophon ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); justify-items: start; }
+  .colophon li a { display: inline-block; padding-block: 2px; }
+  .colour-bar { display: flex; margin-top: var(--space-4); }
+  .colour-bar i { width: 30px; height: 30px; border-radius: 50%; background: var(--c); margin-right: -9px; mix-blend-mode: screen; }
+
+  /* Nine jellybeans. The one in use wears a ring. */
+  .inks { display: flex; flex-wrap: wrap; gap: 10px; max-width: 250px; }
+  .inks button {
+    width: 42px; height: 30px; padding: 0; border: 0; cursor: pointer;
+    background: var(--bean); border-radius: var(--radius-bean); rotate: -12deg;
+    transition: rotate var(--dur) var(--ease-bounce), scale var(--dur) var(--ease-bounce);
+  }
+  .inks button:nth-child(even) { rotate: 9deg; }
+  .inks button:hover { scale: 1.15; rotate: 0deg; }
+  .inks button[aria-pressed="true"] { outline: 2.5px solid var(--on-ink); outline-offset: 3px; }
+  /* the candy cane is striped, as it should be */
+  .inks [data-ink="candycane"] { background: repeating-linear-gradient(45deg, var(--paper-3) 0 5px, var(--cherry) 5px 10px); }
+
+  /* specific enough to outrank .colophon p */
+  .ink-block .footer-base { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-2) var(--space-5); width: var(--measure); max-width: none; margin-inline: auto; padding-block: var(--space-4); border-top: var(--on-ink-rule); }
+  /* The name of the place, set to the width of the page (its ink is 8.08em wide, and starts 0.016em in) and just
+     cropped by the bottom edge. */
+  .wordmark {
+    width: var(--measure); margin: var(--space-5) auto -0.06em; text-indent: -0.016em;
+    font: 900 calc(var(--measure) / 8.08) / 0.8 var(--font-display); letter-spacing: -0.045em; white-space: nowrap;
+    color: var(--spot); user-select: none;
+  }
+</style>

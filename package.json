@@ -6,7 +6,9 @@
     "dev": "astro dev",
     "build": "astro build",
     "preview": "astro preview",
-    "check": "astro check"
+    "check": "astro check",
+    "test": "node --test \"showcase/test/*.test.mjs\"",
+    "sync": "node showcase/build.mjs"
   },
   "dependencies": {
     "@astrojs/sitemap": "^3.7.4",
@@ -21,6 +23,7 @@
     "@resvg/resvg-js": "^2.6.2",
     "marked": "^18.0.14",
     "satori": "^0.44.3",
+    "sharp": "^0.35.6",
     "typescript": "^6.0.3"
   }
 }

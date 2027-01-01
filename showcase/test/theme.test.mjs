@@ -2,7 +2,7 @@
 // reads src/styles/tokens.css and checks every flavour's colours against the paper and the ink.
 // Run with: node --test "showcase/test/*.test.mjs"
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { readFile, readdir } from "node:fs/promises";
 import test from "node:test";
 import SPRITES from "../../src/components/pip-sprites.js";
 
@@ -102,14 +102,13 @@ test("a project's own ink is one of the flavours", () => {
   }
 });
 
-test("the copies of the palette outside the stylesheet match it", async () => {
-  // a meta tag and satori can't read CSS variables, so these two keep their own hex values
-  const head = await read("src/layouts/Base.astro");
-  assert.match(head, new RegExp(`name="theme-color" content="${colour("--paper")}"`));
-
-  const og = await read("src/lib/og.ts");
-  const copies = { paper: "--paper", paper3: "--paper-3", ink: "--ink", soft: "--ink-soft", onInk: "--on-ink", onInkFaint: "--on-ink-faint", spot: "--cherry", spot2: "--blueberry" };
-  for (const [key, token] of Object.entries(copies)) {
-    assert.match(og, new RegExp(`\\b${key}: "${colour(token)}"`), `og.ts ${key} should be ${token}`);
+test("colours live in tokens.css and nowhere else", async () => {
+  // pip-sprites.js is Pip himself: his colours are his own.
+  const files = (await readdir(new URL("../../src/", import.meta.url), { recursive: true }))
+    .filter((file) => /\.(astro|css|ts|js)$/.test(file) && !/tokens\.css$|pip-sprites\.js$/.test(file));
+  assert.ok(files.length > 20);
+  for (const file of files) {
+    const found = (await read(`src/${file}`)).match(/#[0-9a-f]{6}\b|\brgba?\(|\bhsla?\(/gi);
+    assert.equal(found, null, `src/${file} has ${found?.join(", ")}: use a token instead`);
   }
 });

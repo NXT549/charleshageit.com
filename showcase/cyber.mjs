@@ -117,8 +117,8 @@ export function slotFrames({ seed = 11 } = {}) {
 
 // ------------------------------------------------------------------ the chip
 
-/** A microchip with data pulses running along its pins and an LED that blinks. Eight frames. */
-export function chipFrames() {
+/** A microchip with data pulses running along its pins, an LED that blinks and the site's issue on it. Eight frames. */
+export function chipFrames({ issue = "1.0" } = {}) {
   const frames = [];
   for (let f = 0; f < 8; f++) {
     const c = canvas(45, 11);
@@ -128,7 +128,7 @@ export function chipFrames() {
       c.put(x, 0, "|").put(x, 1, "+").put(x, 8, "+").put(x, 9, "|");
     }
     c.center(3, "C H A R L E S", 10, 25);
-    c.center(4, ".SYS  v2026.10", 10, 25);
+    c.center(4, `.SYS  v${issue}`, 10, 25);
     c.center(5, "[ vibes: 100% ]", 10, 25);
     c.put(28, 6, f < 4 ? "(o)" : "( )");
     c.put(14, 6, "PIP-1000");
@@ -148,25 +148,19 @@ export function chipFrames() {
 
 // ------------------------------------------------------------------ the boot log
 
-const STATE = { done: ["OK", "SHIPPED"], wip: ["..", "IN PROGRESS"] };
-
-/** What a project reads as in a log line: a version and a state. */
-function logLine(p) {
-  const [mark, label] = STATE[p.status] ?? ["OK", "ONLINE"];
-  return `[ ${mark} ] ${p.name.padEnd(p.pad)} ${String(p.version || "dev").padEnd(8)} ${p.label ?? label}`;
-}
-
 /**
  * A boot log, one line at a time, on a monitor. `projects` are { name, version, status } (the showcase data),
- * so the log is always the real list. The last frames blink the cursor.
+ * so the log is always the real list: [ OK ] is finished, [ .. ] is still in progress. The last frames blink the
+ * cursor. Like every picture here it's drawn narrow enough to fit a phone (45 characters or so).
  */
 export function bootFrames(projects) {
   const pad = Math.max(0, ...projects.map((p) => p.name.length));
+  const log = (name, version, status) => `[ ${status === "wip" ? ".." : "OK"} ] ${name.padEnd(pad)} ${version}`;
   const lines = [
     "$ ./boot.sh --workshop",
     "[ OK ] mounting /projects",
-    ...projects.map((p) => logLine({ ...p, pad })),
-    logLine({ name: "vibes", version: "100%", label: "IMMACULATE", pad }),
+    ...projects.map((p) => log(p.name, p.version || "dev", p.status)),
+    log("vibes", "immaculate"),
   ];
   const width = Math.max(...lines.map((l) => l.length), 30) + 4;
   const height = lines.length + 3;
@@ -189,24 +183,22 @@ export function bootFrames(projects) {
 // ------------------------------------------------------------------ the process table
 
 /**
- * The projects as a process table. `projects` are { name, version, pushed, language, share, commits }.
- * Built from the live showcase data, so it never goes stale.
+ * The projects as a process table, with a bar for how much of each one is in its main language. `projects` are
+ * { name, language, share, commits }, from the live showcase data, so it never goes stale.
  */
 export function processTable(projects) {
-  const col = (key, head) => Math.max(head.length, ...projects.map((p) => String(p[key]).length));
-  const langName = Math.max(10, ...projects.map((p) => String(p.language).length));
-  const widths = { name: col("name", "PROJECT"), version: col("version", "VERSION"), pushed: col("pushed", "LAST PUSH"), lang: langName + 1 + 12 };
-  const cell = (text, w) => ` ${String(text).padEnd(w)} `;
-  const line = () => `+${Object.values(widths).map((w) => "-".repeat(w + 2)).join("+")}+`;
-  const row = (a, b, c, d) => `|${cell(a, widths.name)}|${cell(b, widths.version)}|${cell(c, widths.pushed)}|${cell(d, widths.lang)}|`;
+  const rows = [["PROJECT", "MADE OF"], ...projects.map((p) => [p.name, `${bar((p.share || 0) / 100, 6)} ${p.language}`])];
+  const widths = [0, 1].map((i) => Math.max(...rows.map((cells) => cells[i].length)));
+  const line = `+${widths.map((w) => "-".repeat(w + 2)).join("+")}+`;
+  const [head, ...body] = rows.map((cells) => `|${cells.map((text, i) => ` ${text.padEnd(widths[i])} `).join("|")}|`);
   const total = projects.reduce((n, p) => n + (p.commits || 0), 0);
   const out = [
     "WORKSHOP.SYS :: PROCESS TABLE",
-    line(),
-    row("PROJECT", "VERSION", "LAST PUSH", "MADE OF"),
-    line(),
-    ...projects.map((p) => row(p.name, p.version, p.pushed, `${String(p.language).padEnd(langName + 1)}${bar((p.share || 0) / 100, 10)}`)),
-    line(),
+    line,
+    head,
+    line,
+    ...body,
+    line,
     `${projects.length} running // ${total} recent commits // 0 zombies`,
   ];
   return [out.join("\n")];
@@ -220,7 +212,7 @@ const TICKERS = ["$PIP", "$HAMS", "$SNAX", "$WHEEL", "$VIBE", "$BUGS", "$NUTS"];
  * A candlestick chart that scrolls, with a ticker tape under it. The prices are made up (a seeded random
  * walk) and the symbols are silly on purpose: this is a picture of a market, not one.
  */
-export function chartFrames({ seed = 5, width = 44, height = 12, frames = 12 } = {}) {
+export function chartFrames({ seed = 5, width = 36, height = 12, frames = 12 } = {}) {
   const r = rng(seed);
   const count = width + frames;
   const candles = [];

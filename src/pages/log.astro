@@ -1,136 +1,119 @@
 ---
-// The workshop log: every recent commit, release and new project across the workbench, newest first,
-// grouped by month like pages in a notebook. Built from the GitHub data at every deploy.
+// The workshop log: every recent change, release and new project, newest first, a block for each project's day.
+// Built from the GitHub data at every deploy. /log/?project=<name> shows one project's (src/scripts/filter.ts).
 import Page from "../layouts/Page.astro";
-import { getShowcase } from "../lib/showcase";
-import { esc, icon, iconSprite, projectPath, safeUrl } from "../../showcase/render.mjs";
+import Time from "../components/Time.astro";
+import { day, month, plural } from "../lib/format";
+import { getCatalogue, getShowcase, projectPath, type Commit, type Project, type Release } from "../lib/showcase";
 import { SITE } from "../lib/site";
 
-interface Commit { sha: string; shortSha?: string; message: string; date: string; url: string }
-interface Release { tag: string; name: string; date: string | null; url: string; prerelease?: boolean }
-type Entry =
-  | { kind: "commit"; date: string; repo: string; title: string; href: string; c: Commit }
-  | { kind: "release"; date: string; repo: string; title: string; href: string; r: Release }
-  | { kind: "start"; date: string; repo: string; title: string; href: string };
+/** Everything that happened to one project on one day. */
+interface Entry { project: Project; day: string; commits: Commit[]; releases: Release[]; started: boolean }
+const FEW = 5; // a busy day shows this many changes and folds the rest away
 
-const data = await getShowcase();
-const entries: Entry[] = [];
-for (const repo of data.repos as (typeof data.repos[number] & { commits?: Commit[]; releases?: Release[]; createdAt?: string })[]) {
-  const base = { repo: repo.name, title: repo.title, href: projectPath(repo) };
-  for (const c of repo.commits ?? []) if (c.date) entries.push({ kind: "commit", date: c.date, c, ...base });
-  for (const r of repo.releases ?? []) if (r.date) entries.push({ kind: "release", date: r.date, r, ...base });
-  if (repo.createdAt) entries.push({ kind: "start", date: repo.createdAt, ...base });
-}
-entries.sort((a, b) => b.date.localeCompare(a.date));
-const shown = entries.slice(0, 120);
-
-const month = new Intl.DateTimeFormat("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
-const day = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
-const groups: { label: string; items: Entry[] }[] = [];
-for (const e of shown) {
-  const label = month.format(new Date(e.date));
-  if (groups.at(-1)?.label !== label) groups.push({ label, items: [] });
-  groups.at(-1)!.items.push(e);
+const entries = new Map<string, Entry>();
+const entry = (project: Project, date: string) => {
+  const key = `${date.slice(0, 10)} ${project.name}`;
+  if (!entries.has(key)) entries.set(key, { project, day: date.slice(0, 10), commits: [], releases: [], started: false });
+  return entries.get(key)!;
+};
+const projects = await getCatalogue();
+for (const p of projects) {
+  p.commits.forEach((c) => entry(p, c.date).commits.push(c));
+  p.releases.forEach((r) => entry(p, r.date).releases.push(r));
+  entry(p, p.createdAt).started = true;
 }
 
-const count = (k: Entry["kind"]) => shown.filter((e) => e.kind === k).length;
-const tally = [
-  [count("commit"), "change", "changes"],
-  [count("release"), "release", "releases"],
-  [count("start"), "new project", "new projects"],
-].filter(([n]) => n) as [number, string, string][];
+const months: { name: string; entries: Entry[] }[] = [];
+for (const e of [...entries.values()].sort((a, b) => b.day.localeCompare(a.day))) {
+  const name = month(e.day);
+  if (months.at(-1)?.name !== name) months.push({ name, entries: [] });
+  months.at(-1)!.entries.push(e);
+}
+const { generatedAt } = await getShowcase();
 ---
 
-<Page title={`Workshop log · ${SITE.name}`} description="Everything Charles has changed lately across his projects: commits, releases and new things, newest first." current="log" sheet="06" image="/og/log.png" imageAlt="Workshop log: a printed card with Pip standing on a disc of cherry ink.">
-  <Fragment set:html={iconSprite()} />
-  <section class="container page-top">
-    <p class="eyebrow">Page 06 · Workshop log</p>
-    <h1>Workshop <span class="bean-word">log</span></h1>
+<Page
+  title={`Workshop log · ${SITE.name}`}
+  description="What's changed lately across Charles's projects: commits, releases and new things, newest first."
+  section="log"
+  image="/og/log.png"
+  imageAlt="Workshop log: a printed card with Pip standing on a disc of cherry ink."
+>
+  <section class="container top">
+    <h1 class="headline">Workshop <span class="bean-word">log</span></h1>
     <p class="lede">
-      What I've been changing lately, across every project, newest first. It's pulled from GitHub every time the
-      site rebuilds, so it writes itself.
+      What I've been changing lately, across every project. It's pulled from GitHub every time the site is printed, so it
+      writes itself.
     </p>
-    {tally.length > 0 && <p class="log-tally">{tally.map(([n, one, many]) => `${n} ${n === 1 ? one : many}`).join(" · ")}</p>}
   </section>
 
-  <section class="container log">
-    {groups.length === 0 && <p class="log-empty">Nothing in the log yet. Check back after the next build.</p>}
-    {
-      groups.map((g) => (
-        <section class="log-month" aria-label={g.label}>
-          <h2 class="log-month__title">{g.label}</h2>
-          <ol class="log-list">
-            {g.items.map((e) => (
-              <li class:list={["log-entry", `log-entry--${e.kind}`]}>
-                <time class="log-entry__day" datetime={e.date}>{day.format(new Date(e.date))}</time>
-                <span class="log-entry__mark" aria-hidden="true" />
-                <div class="log-entry__body">
-                  <a class="tag log-entry__repo" href={e.href}>{e.repo}</a>
-                  {e.kind === "commit" && (
-                    <p class="log-entry__text">
-                      <a class="log-entry__sha" href={safeUrl(e.c.url) ?? undefined}><code>{e.c.shortSha ?? e.c.sha.slice(0, 7)}</code></a>
-                      {e.c.message}
-                    </p>
-                  )}
-                  {e.kind === "release" && (
-                    <p class="log-entry__text">
-                      <span class="badge badge--info log-entry__stamp">Released</span>
-                      <a href={safeUrl(e.r.url) ?? undefined} set:html={`${icon("tag")}${esc(e.r.tag)}`} />
-                      {e.r.name && e.r.name.replace(/^v/i, "") !== e.r.tag.replace(/^v/i, "") && <span class="log-entry__name">“{e.r.name}”</span>}
-                    </p>
-                  )}
-                  {e.kind === "start" && (
-                    <p class="log-entry__text">
-                      <span class="badge badge--live log-entry__stamp">New</span>
-                      Started <a href={e.href}>{e.title}</a>
-                    </p>
-                  )}
-                </div>
-              </li>
-            ))}
-          </ol>
-        </section>
-      ))
-    }
-    <p class="log-foot">
-      <span class="hand">that's as far back as the log goes</span>
-      <a href={`${SITE.githubUrl}?tab=repositories`}>the full history is on GitHub</a>
+  <section class="container log" aria-label="Changes" data-filter>
+    <div class="log__pick">
+      <p><span data-filter-status aria-live="polite">Everything, newest first. Pick a project to see just that one.</span> <button class="btn btn--sm" type="button" data-filter-reset hidden>Show everything</button></p>
+      <ul>{projects.map((p) => <li><a class="tag" href={`/log/?project=${p.name}`} data-key="project" data-value={p.name}>{p.title}</a></li>)}</ul>
+    </div>
+
+    {months.map(({ name, entries }) => (
+      <section data-group aria-label={name}>
+        <h2 data-rise>{name}</h2>
+        <ol class="days">
+          {entries.map(({ project: p, day: iso, commits, releases, started }) => {
+            const few = commits.length > FEW + 1 ? FEW : commits.length;
+            return <li data-row data-project={p.name}>
+              <p class="label"><time datetime={iso}>{day(iso)}</time></p>
+              <h3><a href={projectPath(p)}>{p.title}</a></h3>
+              <ul class="changes quiet">
+                {releases.map((r) => <li class="changes__big"><span class="badge badge--info">Released</span><a href={r.url}>{r.tag}</a>{r.name && <span>{r.name}</span>}</li>)}
+                {commits.slice(0, few).map((c) => <li><a href={c.url}>{c.message}</a></li>)}
+                {commits.length > few && (
+                  <li>
+                    <details>
+                      <summary>and {commits.length - few} more that day</summary>
+                      <ul class="changes">{commits.slice(few).map((c) => <li><a href={c.url}>{c.message}</a></li>)}</ul>
+                    </details>
+                  </li>
+                )}
+                {started && <li class="changes__big"><span class="badge badge--live">New</span>Started the project</li>}
+              </ul>
+            </li>;
+          })}
+        </ol>
+      </section>
+    ))}
+
+    <p class="log__end">
+      <span class="hand">that's as far back as this goes</span>
+      <span>The last {plural(projects.length ? Math.max(...projects.map((p) => p.commits.length)) : 0, "change")} or so to each project are here{generatedAt && <>, as of <Time iso={generatedAt} /></>}. <a href={`${SITE.githubUrl}?tab=repositories`}>The full history is on GitHub.</a></span>
     </p>
   </section>
+
+  <script>
+    import "../scripts/filter";
+  </script>
 </Page>
 
 <style>
-  .log-tally { font: 500 var(--text-xs) / 1 var(--font-mono); letter-spacing: var(--tracking-mono); text-transform: uppercase; color: var(--ink-soft); }
+  .top { display: grid; gap: var(--space-5); padding-top: var(--space-8); }
+  .log { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-8); padding-top: var(--space-7); }
+  .log__pick { display: grid; gap: var(--space-3); padding-block: var(--space-4); border-block: var(--rule); }
+  .log__pick p { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); min-height: 36px; color: var(--ink-soft); }
+  .log__pick ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-2); }
+  .log__pick .tag { padding: 9px 15px; font-size: var(--text-xs); }
 
-  .log { display: grid; gap: var(--space-8); padding-top: var(--space-8); }
-  .log-month { display: grid; gap: var(--space-5); max-width: 940px; }
-  .log-month__title { font: italic 800 var(--text-3xl) / 1 var(--font-display); letter-spacing: var(--tracking-tight); padding-bottom: var(--space-3); border-bottom: var(--rule); }
+  h2 { font-style: italic; font-weight: 800; padding-bottom: var(--space-4); border-bottom: var(--rule); }
+  .days { list-style: none; margin: 0; padding: 0; }
+  .days > li { display: grid; gap: var(--space-2) var(--space-5); align-items: baseline; padding-block: var(--space-5); border-bottom: var(--rule-soft); }
+  .days h3 { font-size: var(--text-xl); }
+  .days h3 a { text-decoration: none; }
+  @media (min-width: 860px) { .days > li { grid-template-columns: 90px 210px minmax(0, 1fr); } }
+  .changes { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
+  .changes a { overflow-wrap: anywhere; }
+  .changes summary { width: fit-content; padding-block: 3px; font: 500 var(--text-xs) / 1.6 var(--font-mono); color: var(--ink-soft); cursor: pointer; }
+  .changes summary:hover { background: var(--spot); color: var(--ink); }
+  .changes details[open] summary { margin-bottom: var(--space-2); }
+  .changes__big { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); font-weight: 600; }
+  .changes__big .badge { --rot: -3deg; }
 
-  /* The timeline: an ink line down the page, a mark per entry, the day printed beside it. */
-  .log-list { list-style: none; margin: 0; padding: 0; position: relative; display: grid; gap: var(--space-4); }
-  .log-list::before { content: ""; position: absolute; top: 6px; bottom: 6px; left: calc(64px + var(--space-3) + 7px); border-left: var(--rule-dotted); }
-  .log-entry { display: grid; grid-template-columns: 64px 16px minmax(0, 1fr); gap: var(--space-3); align-items: start; }
-  .log-entry__day { padding-top: 4px; font: 500 var(--text-xs) / 1.2 var(--font-mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-faint); text-align: right; }
-  .log-entry__mark { position: relative; z-index: 1; width: 16px; height: 16px; margin-top: 3px; border: var(--rule); border-radius: 50%; background: var(--paper); }
-  /* a release is a jellybean of spot ink, a new project is solid ink */
-  .log-entry--release .log-entry__mark { width: 20px; height: 14px; margin: 4px 0 0 -2px; border-radius: 60% 40% 55% 45% / 55% 50% 50% 45%; rotate: -14deg; background: var(--spot); }
-  .log-entry--start .log-entry__mark { background: var(--ink); }
-  .log-entry__body { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2) var(--space-3); min-width: 0; }
-  .log-entry__repo { padding: 3px 9px; }
-  .log-entry__text { flex: 1 1 280px; min-width: 0; color: var(--ink-soft); overflow-wrap: anywhere; }
-  .log-entry__text :global(.icon) { display: inline; vertical-align: -2px; margin-right: 4px; }
-  .log-entry__sha { margin-right: var(--space-2); text-decoration-thickness: 1.5px; }
-  .log-entry__sha code { background: none; padding: 0; }
-  .log-entry__stamp { --rot: -4deg; font-size: 10px; padding: 5px 8px 4px; margin-right: var(--space-2); }
-  .log-entry__name { margin-left: var(--space-2); color: var(--ink); }
-  .log-entry--release .log-entry__text, .log-entry--start .log-entry__text { color: var(--ink); }
-
-  .log-empty { color: var(--ink-soft); }
-  .log-foot { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-3); padding-left: calc(64px + 16px + 2 * var(--space-3)); }
-  .log-foot .hand { font-size: 1.4rem; }
-  @media (max-width: 520px) {
-    .log-list::before { left: calc(48px + var(--space-2) + 7px); }
-    .log-entry { grid-template-columns: 48px 16px minmax(0, 1fr); gap: var(--space-2); }
-    .log-foot { padding-left: 0; }
-  }
+  .log__end { display: grid; gap: var(--space-3); justify-items: start; max-width: 60ch; color: var(--ink-soft); }
 </style>

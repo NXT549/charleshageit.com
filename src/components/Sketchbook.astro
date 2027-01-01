@@ -1,34 +1,38 @@
 ---
-// Fig. 3 on the home page: a taste of the sketchbook, with the rest one click away on /ascii/. The boot log is
-// drawn from the live project list.
+// 02: a taste of the sketchbook, with the rest one click away on /ascii/. The boot log is drawn from the live
+// project list.
 import AsciiFigure from "./AsciiFigure.astro";
-import { getPiece } from "../lib/ascii";
+import SectionHead from "./SectionHead.astro";
+import { getPieces } from "../lib/ascii";
 
-const boot = (await getPiece("boot"))!;
-const pip = (await getPiece("pip-boot"))!;
+const pieces = await getPieces();
+const boot = pieces.find((piece) => piece.id === "boot")!;
+const pip = pieces.find((piece) => piece.id === "pip-boot")!;
 ---
 
-<section id="sketchbook" class="section container">
-  <header class="section-head">
-    <p class="eyebrow">Fig. 3 · Sketchbook</p>
-    <h2><span class="text-pop">Drawn in plain text</span></h2>
-    <p class="sub">
-      These pictures are only letters and punctuation. The workshop boots up from the real project list, and Pip builds
-      himself one character per pixel.
-    </p>
-  </header>
+<section id="sketchbook" class="section container" aria-labelledby="sketchbook-title">
+  <SectionHead section="ascii" id="sketchbook-title">
+    Drawn in <span class="text-pop">plain text.</span>
+    <Fragment slot="aside">{pieces.length} pictures, no pixels</Fragment>
+  </SectionHead>
   <div class="sketch">
     <div class="sketch__main">
       <AsciiFigure piece={boot} note="always the real list" />
-      <p class="sketch__text">
-        There's a slot machine, a robot and a chip in there too. Make a banner from your own name, or type
-        <code>neofetch</code> or <code>ascii</code> in the terminal at the top.
+      <p class="lede">
+        Letters and punctuation, and nothing else. There's a slot machine, a robot and a chip in there too, and you can
+        turn your own name into a banner.
       </p>
-      <div class="sketch__actions">
+      <div class="actions">
         <a class="btn btn--primary" href="/ascii/">Open the sketchbook</a>
-        <a class="btn btn--ghost" href="/ascii/#banner">Make a banner</a>
+        <a class="btn" href="/ascii/#banner">Make a banner</a>
       </div>
     </div>
     <AsciiFigure piece={pip} note="booting..." />
   </div>
 </section>
+
+<style>
+  .sketch { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-6); align-items: start; }
+  @media (min-width: 900px) { .sketch { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); } }
+  .sketch__main { display: grid; gap: var(--space-5); min-width: 0; }
+</style>

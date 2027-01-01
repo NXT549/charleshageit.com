@@ -9,7 +9,7 @@ const unesc = (s: string) =>
   s.replace(/&(amp|lt|gt|quot|#39);/g, (m) => Object.entries(ESC).find(([, v]) => v === m)?.[0] ?? m);
 
 /** GitHub's heading anchors: lowercase, punctuation dropped, spaces to hyphens, repeats numbered. */
-export function slugger() {
+function slugger() {
   const seen = new Map<string, number>();
   return (text: string) => {
     const base = text.toLowerCase().trim().replace(/[^\p{L}\p{N}\s_-]/gu, "").replace(/\s/g, "-");
@@ -19,7 +19,7 @@ export function slugger() {
   };
 }
 
-export interface ReadmeRepo {
+interface ReadmeRepo {
   fullName: string;
   title: string;
   name: string;
@@ -40,6 +40,7 @@ export function renderReadme(markdown: string, repo: ReadmeRepo): string {
   const resolve = (href: string, base: string): string | null => {
     const h = href.trim();
     if (h.startsWith("#")) return h;
+    if (/^https?:\/\/(localhost|127\.0\.0\.1)(?=[:/]|$)/i.test(h)) return null; // "open http://localhost:5173": not from here
     if (/^(https?:|mailto:)/i.test(h)) return h;
     if (/^[a-z][a-z\d+.-]*:/i.test(h) || h.startsWith("//")) return null; // javascript:, data: and friends
     return base + h.replace(/^\.?\//, "");
@@ -67,11 +68,21 @@ export function renderReadme(markdown: string, repo: ReadmeRepo): string {
       image({ href, title, text }) {
         const url = resolve(href, raw);
         if (!url || url.startsWith("#")) return esc(text);
-        return `<img src="${esc(url)}" alt="${esc(text)}"${title ? ` title="${esc(title)}"` : ""} loading="lazy" decoding="async" />`;
+        return `<img src="${esc(url)}" alt="${esc(text)}"${title ? ` title="${esc(title)}"` : ""} loading="lazy" decoding="async">`;
       },
       html() {
         return "";
       },
+    },
+    hooks: {
+      // Code and tables scroll sideways when they're wide, so they need a tab stop for anyone using a keyboard.
+      // The empty corner of a table isn't a heading, and every other heading is its column's.
+      postprocess: (html) =>
+        html
+          .replaceAll("<pre>", '<pre tabindex="0">')
+          .replace(/<table>[^]*?<\/table>/g, '<div class="readme__table" tabindex="0">$&</div>')
+          .replace(/<th([^>]*)><\/th>/g, "<td$1></td>")
+          .replace(/<th(?=[ >])/g, '<th scope="col"'),
     },
   });
 

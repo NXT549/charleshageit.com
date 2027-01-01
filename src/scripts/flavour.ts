@@ -4,7 +4,7 @@
 // next page paints.
 
 export const STORE = "pip-flavour";
-export const DEFAULT = "cherry";
+const DEFAULT = "cherry";
 
 type Transition = { finished: Promise<void> };
 type ViewDocument = Document & { startViewTransition?: (update: () => void) => Transition };

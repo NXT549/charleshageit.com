@@ -1,0 +1,16 @@
+---
+// What you can do with a project: play it, download it, and read more (on a card) or see the code (on its own page).
+import Icon from "./Icon.astro";
+import { projectPath, type Project } from "../lib/showcase";
+
+interface Props { project: Project; page?: boolean }
+const { project, page = false } = Astro.props;
+---
+
+<div class="actions">
+  {project.homepage && <a class="btn btn--primary" href={project.homepage}><Icon name={project.playable ? "play" : "external"} />{project.playable ? "Play in your browser" : "Visit the website"}</a>}
+  {project.release?.downloads.map((d) => <a class="btn btn--secondary" href={d.url} title={d.name ?? undefined}><Icon name="download" />{d.label}</a>)}
+  {page
+    ? <a class="btn" href={project.url}><Icon name="code" />See the code</a>
+    : <a class="btn" href={projectPath(project)}>How it works<span class="visually-hidden">: {project.title}</span></a>}
+</div>

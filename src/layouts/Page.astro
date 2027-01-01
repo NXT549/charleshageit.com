@@ -1,30 +1,33 @@
 ---
-// Every page but the home page: the head, the header (with this page marked), the content and the
-// footer's colophon. The home page puts the same pieces together itself in src/pages/index.astro.
-import Base from "./Base.astro";
+// Every page: the head, the header (with this page's place in the contents marked), the content and the footer.
+import Base, { type Props as BaseProps } from "./Base.astro";
 import Header from "../components/Header.astro";
 import Footer from "../components/Footer.astro";
+import { CONTENTS, type Section } from "../lib/site";
 
-interface Props {
-  title: string;
-  description: string;
-  /** Which header link is this page: "log", "about" or "projects". */
-  current?: string;
-  /** This page's number, printed in the footer. */
+interface Props extends BaseProps {
+  /** The part of the site this page is, or belongs to. */
+  section?: Section;
+  /** What the footer calls it, when that isn't its section's number: "Page P-01". */
   sheet?: string;
-  canonical?: boolean;
-  image?: string;
-  imageAlt?: string;
 }
 
-const { title, description, current, sheet, canonical, image, imageAlt } = Astro.props;
+const { section, sheet = section ? `Page ${CONTENTS[section].number}` : "Front page", ...head } = Astro.props;
 ---
 
-<Base title={title} description={description} canonical={canonical} image={image} imageAlt={imageAlt}>
-  <slot name="head" slot="head" />
-  <Header home="/" current={current} />
-  <main>
+<Base {...head}>
+  <a class="btn btn--primary skip" href="#main">Skip to the content</a>
+  <Header section={section} />
+  <main id="main">
     <slot />
   </main>
   <Footer sheet={sheet} />
+  <script>
+    import "../scripts/page";
+  </script>
 </Base>
+
+<style>
+  .skip { position: absolute; z-index: 60; left: var(--gutter); top: var(--space-2); }
+  .skip:not(:focus) { top: -80px; }
+</style>

@@ -1,10 +1,20 @@
-// Run with: node --test showcase/test/
+// The GitHub data: fetching it, tidying it and reading it. Run with: npm test
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { commitHeadline, detectFrameworks, readmeExcerpt, releaseDownloads, slugify } from "../detect.mjs";
-import { fetchShowcase, fetchViaGraphQL, homepageUrl, normalize, RateLimitError } from "../fetch.mjs";
-import { inject, renderInto, renderRepoGrid, renderSpotlight, safeUrl } from "../render.mjs";
+import {
+  assetUrl,
+  commitHeadline,
+  detectFrameworks,
+  httpUrl,
+  isBookkeeping,
+  readmeExcerpt,
+  releaseDownloads,
+  releaseName,
+  slugify,
+  splitBlurb,
+} from "../detect.mjs";
+import { fetchRaw, fetchShowcase, fetchViaGraphQL, homepageUrl, missingFeatured, normalize, RateLimitError } from "../fetch.mjs";
 
 const fixture = JSON.parse(readFileSync(new URL("./fixtures/graphql.json", import.meta.url), "utf8"));
 const config = JSON.parse(readFileSync(new URL("../config.json", import.meta.url), "utf8"));
@@ -41,9 +51,6 @@ function restFetch(calls = []) {
       }[file];
       return blob ? new Response(blob.text) : new Response("404: Not Found", { status: 404 });
     }
-    if (u.pathname === "/users/NXT549") {
-      return json({ login: "NXT549", name: "Charles", avatar_url: "a", html_url: "https://github.com/NXT549", bio: null, followers: 3, public_repos: 7 });
-    }
     if (u.pathname === "/users/NXT549/repos") {
       return json(
         nodes.map((n) => ({
@@ -65,9 +72,10 @@ function restFetch(calls = []) {
         }))
       );
     }
-    const m = u.pathname.match(/^\/repos\/NXT549\/([^/]+)\/(commits|releases\/latest)$/);
+    const m = u.pathname.match(/^\/repos\/NXT549\/([^/]+)\/(commits|releases|languages)$/);
     if (m) {
       const n = byName.get(m[1]);
+      if (m[2] === "languages") return json(Object.fromEntries(n.languages.edges.map((e) => [e.node.name, e.size])));
       if (m[2] === "commits") {
         const c = n.defaultBranchRef && n.defaultBranchRef.target;
         const history = c ? (c.history ? c.history.nodes : [c]) : [];
@@ -75,16 +83,18 @@ function restFetch(calls = []) {
           ? json(history.map((h) => ({ sha: h.oid, html_url: h.url, commit: { message: h.messageHeadline + "\n\n" + (h.messageBody || "body"), committer: { date: h.committedDate } } })))
           : json({ message: "Git Repository is empty." }, 409);
       }
-      const r = n.latestRelease;
-      return r
-        ? json({
-            tag_name: r.tagName,
-            name: r.name,
-            published_at: r.publishedAt,
-            html_url: r.url,
-            assets: r.releaseAssets.nodes.map((a) => ({ name: a.name, browser_download_url: a.downloadUrl })),
-          })
-        : json({ message: "Not Found" }, 404);
+      const all = n.releases ? n.releases.nodes : n.latestRelease ? [n.latestRelease] : [];
+      return json(
+        all.map((r) => ({
+          tag_name: r.tagName,
+          name: r.name,
+          published_at: r.publishedAt,
+          html_url: r.url,
+          draft: Boolean(r.isDraft),
+          prerelease: Boolean(r.isPrerelease),
+          assets: (r.tagName === n.latestRelease.tagName ? n.latestRelease.releaseAssets.nodes : []).map((a) => ({ name: a.name, browser_download_url: a.downloadUrl })),
+        }))
+      );
     }
     throw new Error("unexpected request " + url);
   };
@@ -92,10 +102,12 @@ function restFetch(calls = []) {
 
 const NOW = "2026-10-09T13:00:00.000Z";
 
-async function graphqlData() {
+/** The fixture as the pages see it, with the real config unless a test brings its own. */
+async function graphqlData(options = config) {
   const raw = await fetchViaGraphQL({ login: "NXT549", token: "t", fetchImpl: graphqlFetch() });
-  return normalize(raw, config, { generatedAt: NOW });
+  return normalize({ ...raw, fetchedAt: NOW }, options);
 }
+const project = (data, name) => data.repos.find((r) => r.name === name);
 
 // ---------------------------------------------------------------- detect
 
@@ -149,6 +161,41 @@ test("merge commits show the pull request title", () => {
   assert.equal(commitHeadline("Fix the reels", "body"), "Fix the reels");
 });
 
+test("headlines GitHub cut short are put back together", () => {
+  assert.equal(commitHeadline("Make Pip run properly on macOS, with a build and a CI job…", "… to test it\n\nmore"), "Make Pip run properly on macOS, with a build and a CI job to test it");
+  assert.equal(commitHeadline("Wait for it…", "the punchline"), "Wait for it…"); // someone's own ellipsis
+});
+
+test("git's own bookkeeping isn't news", () => {
+  for (const line of ["Merge main into claude/mac-support", "Merge branch 'main' of github.com/x/y", "Merge remote-tracking branch 'origin/main'"]) assert.ok(isBookkeeping(line), line);
+  for (const line of ["Add the Welcome Mat (#13)", "Merge the two shops into one", "Main menu: bigger buttons"]) assert.ok(!isBookkeeping(line), line);
+});
+
+test("a release's name is kept only when it says more than the tag", () => {
+  const name = (tag, name, title) => releaseName({ tag, name }, title);
+  assert.equal(name("v3.0", "Server Farm Tycoon v3.0 (Automation)", "Server Farm Tycoon"), "Automation");
+  assert.equal(name("v1.9.1", 'v1.9.1 "Welcome Mat"', "Hamster Slots"), "Welcome Mat");
+  assert.equal(name("v1.0.0", "First steps", "Pip"), "First steps");
+  assert.equal(name("v2", "Pip 2: the (small) sequel", "Pip"), "the (small) sequel");
+  for (const [tag, said, title] of [["v2.3", "Stock Review 2.3", "Stock Review"], ["v1.6-1.7.1", "1.6.0-1.7.1", "Hamster Slots"], ["v1.2.0", "v1.2.0", "Pip"], ["v1.2.0", null, "Pip"]]) {
+    assert.equal(name(tag, said, title), null, String(said));
+  }
+});
+
+test("only http(s) links and files in public/ get through", () => {
+  assert.equal(httpUrl(" https://example.com/x "), "https://example.com/x");
+  for (const bad of ["javascript:alert(1)", "data:text/html,x", "//evil.example", "/img/a.webp", "", null]) assert.equal(httpUrl(bad), null, String(bad));
+  for (const path of ["./img/a.webp", "img/a.webp", "/img/a.webp"]) assert.equal(assetUrl(path), "/img/a.webp");
+  for (const bad of ["../secret", "img/../../secret", "//evil.example/x.png", "javascript:alert(1)", "", null]) assert.equal(assetUrl(bad), null, String(bad));
+});
+
+test("a blurb's first sentence is the tagline", () => {
+  assert.deepEqual(splitBlurb("A tiny pet. He naps. A lot."), ["A tiny pet.", "He naps. A lot."]);
+  assert.deepEqual(splitBlurb("No full stop here"), ["No full stop here", ""]);
+  assert.deepEqual(splitBlurb("Version 2.6 is out. Go on."), ["Version 2.6 is out.", "Go on."]);
+  assert.deepEqual(splitBlurb(null), ["", ""]);
+});
+
 test("homepages without a scheme get https, anything else is dropped", () => {
   assert.equal(homepageUrl("charleshageit.com"), "https://charleshageit.com");
   assert.equal(homepageUrl("https://nxt549.github.io/x/"), "https://nxt549.github.io/x/");
@@ -158,54 +205,49 @@ test("homepages without a scheme get https, anything else is dropped", () => {
 
 // ---------------------------------------------------------------- normalise
 
-test("hides configured repos, forks and the profile repo; orders by last push", async () => {
+test("hides configured repos, forks and the profile repo; orders by last change", async () => {
   const data = await graphqlData();
   assert.deepEqual(data.repos.map((r) => r.name), ["hamster-slots", "pip", "weather-bot"]);
 });
 
-test("featured comes from the config list first, then the featured topic", async () => {
-  const data = await graphqlData();
-  assert.deepEqual(data.featured, ["hamster-slots", "pip"]);
-  const topicOnly = normalize(
-    await fetchViaGraphQL({ login: "NXT549", token: "t", fetchImpl: graphqlFetch() }),
-    { ...config, featured: [] },
-    { generatedAt: NOW }
-  );
-  assert.deepEqual(topicOnly.featured, ["hamster-slots"]);
+test("the catalogue is numbered: the config's order, then the featured topic, then the rest by last change", async () => {
+  const data = await graphqlData({ ...config, featured: ["pip"] });
+  assert.deepEqual(data.featured, ["pip", "hamster-slots"]); // hamster-slots has the "featured" topic
+  assert.deepEqual(data.repos.map((r) => [r.name, r.number]), [["hamster-slots", 2], ["pip", 1], ["weather-bot", 3]]);
+  assert.deepEqual((await graphqlData({ ...config, featured: [] })).featured, ["hamster-slots"]);
 });
 
-test("repos carry filterable language, frameworks, topics and tags", async () => {
-  const data = await graphqlData();
-  const hs = data.repos.find((r) => r.name === "hamster-slots");
-  assert.deepEqual(hs.language, { name: "TypeScript", slug: "typescript", color: "#3178c6" });
-  assert.deepEqual(hs.frameworks, ["vite"]);
-  assert.deepEqual(hs.topics, ["game", "pixel-art", "idle-game"]); // "featured" is dropped
-  assert.deepEqual(hs.tags, ["typescript", "vite", "game", "pixel-art", "idle-game"]);
-  assert.equal(hs.languages[0].share, 90);
-  assert.equal(hs.release.tag, "v1.9.1");
-  assert.equal(hs.latestCommit.shortSha, "a1b2c3d");
-  assert.equal(hs.homepage, "https://nxt549.github.io/hamster-slots/");
-  assert.equal(hs.embed, "https://nxt549.github.io/hamster-slots/");
+test("a project is dated by its newest commit, not by a push to some other branch", () => {
+  const repo = (name, pushedAt, ...dates) => ({
+    name, fullName: `x/${name}`, url: `https://github.com/x/${name}`, createdAt: "2026-01-01T00:00:00Z", pushedAt,
+    commits: dates.map((date) => ({ sha: date, shortSha: "abc", message: "Fix a thing", date, url: "https://github.com/x/y" })),
+  });
+  const raw = { user: { login: "x", url: "https://github.com/x" }, repos: [
+    repo("branchy", "2026-06-30T00:00:00Z", "2026-02-02T00:00:00Z", "2026-02-01T00:00:00Z"),
+    repo("steady", "2026-03-03T00:00:00Z", "2026-03-03T00:00:00Z"),
+    repo("empty", "2026-01-05T00:00:00Z"), // nothing else to go by
+  ] };
+  const data = normalize(raw, { user: "x" });
+  assert.deepEqual(data.repos.map((r) => [r.name, r.changedAt.slice(0, 10)]), [["steady", "2026-03-03"], ["branchy", "2026-02-02"], ["empty", "2026-01-05"]]);
+  assert.equal(data.user.lastChangeAt, "2026-03-03T00:00:00Z");
+});
 
-  const pip = data.repos.find((r) => r.name === "pip");
-  assert.deepEqual(pip.frameworks, ["electron"]);
-  assert.equal(pip.readmeExcerpt, "Pip is a tiny pixel-art jellybean who lives on your desktop and reminds you to drink water.");
+test("projects carry what the pages print", async () => {
+  const data = await graphqlData({ ...config, repos: {} });
+  const slots = project(data, "hamster-slots");
+  assert.equal(slots.title, "Hamster Slots");
+  assert.deepEqual(slots.language, { name: "TypeScript", slug: "typescript" });
+  assert.deepEqual(slots.frameworks, [{ slug: "vite", label: "Vite" }]);
+  assert.deepEqual(slots.topics, ["game", "pixel-art", "idle-game"]); // "featured" is ours, not a topic
+  assert.equal(slots.languages[0].share, 90);
+  assert.deepEqual([slots.release.tag, slots.release.name], ["v1.9.1", "Welcome Mat"]);
+  assert.equal(slots.homepage, "https://nxt549.github.io/hamster-slots/");
+  assert.equal(slots.playable, true); // it has the "game" topic and a website
+
+  const pip = project(data, "pip");
   assert.equal(pip.homepage, null);
-
-  const bot = data.repos.find((r) => r.name === "weather-bot");
-  assert.deepEqual(bot.frameworks, ["flask"]);
-  assert.equal(bot.homepage, null);
-  assert.equal(hs.pop, "lemon");
-  assert.equal(pip.scene, "desk");
-  assert.equal(pip.note, "that's him\nup the top too!");
-
-  // config colours end up in a style attribute, so only plain names get through
-  const sneaky = normalize(
-    await fetchViaGraphQL({ login: "NXT549", token: "t", fetchImpl: graphqlFetch() }),
-    { ...config, repos: { pip: { pop: "red); background: url(x" } } },
-    { generatedAt: NOW }
-  );
-  assert.equal(sneaky.repos.find((r) => r.name === "pip").pop, null);
+  assert.equal(pip.playable, false);
+  assert.deepEqual(pip.release.downloads.map((d) => d.label), ["Windows", "Mac"]);
 
   assert.deepEqual(data.facets.languages.map((f) => [f.slug, f.label, f.count]), [
     ["javascript", "JavaScript", 1],
@@ -213,23 +255,83 @@ test("repos carry filterable language, frameworks, topics and tags", async () =>
     ["typescript", "TypeScript", 1],
   ]);
   assert.deepEqual(data.facets.frameworks.map((f) => f.label), ["Electron", "Flask", "Vite"]);
-  assert.equal(data.user.lastPushRepo, "hamster-slots"); // not the hidden site repo, which the workflow pushes to
-  assert.equal(data.user.totalStars, 1240);
+  assert.equal(data.user.lastChangeAt, slots.changedAt); // not the hidden site repo's, which this site's own pushes would keep newest
+  assert.equal(data.generatedAt, NOW);
 });
 
-test("repos keep recent commits, published releases and the README for their own pages", async () => {
+test("the config fills in a project's page", async () => {
+  const many = Array.from({ length: 12 }, (_, i) => ({ title: ` T${i} `, text: "t" }));
+  const pip = project(
+    await graphqlData({
+      ...config,
+      repos: {
+        pip: {
+          title: "Pip!",
+          kind: "Desktop pet",
+          blurb: "Small friend. Likes water.",
+          live: "https://example.com/pip/",
+          embed: true,
+          image: "./img/pip-icon.png",
+          imageAlt: "Pip",
+          imageWidth: 256,
+          imageHeight: 256,
+          shots: [{ image: "./img/a.webp", alt: "A", caption: "First" }, { image: "../nope.png", alt: "B" }],
+          does: [...many, "nope", { title: 1 }],
+          how: [{ title: "a", text: "b", note: "n" }, { text: "no title" }],
+        },
+      },
+    }),
+    "pip"
+  );
+  assert.deepEqual([pip.title, pip.kind, pip.tagline, pip.blurb], ["Pip!", "Desktop pet", "Small friend.", "Likes water."]);
+  assert.deepEqual([pip.homepage, pip.embed, pip.playable], ["https://example.com/pip/", "https://example.com/pip/", true]);
+  assert.deepEqual(pip.image, { src: "/img/pip-icon.png", alt: "Pip", width: 256, height: 256, pixelArt: false });
+  assert.deepEqual(pip.shots, [{ src: "/img/a.webp", alt: "A", width: 1200, height: 630, pixelArt: false, caption: "First" }]);
+  assert.equal(pip.does.length, 8);
+  assert.equal(pip.does[0].title, "T0");
+  assert.deepEqual(pip.how, [{ title: "a", text: "b", note: "n" }]);
+});
+
+test("nothing unsafe reaches a link or a style", async () => {
+  const data = await graphqlData({
+    ...config,
+    repos: {
+      "weather-bot": { live: "javascript:alert(1)", embed: "javascript:alert(1)", image: "javascript:alert(1)", pop: "red); background: url(x", scene: "a b", status: '"><script>', ascii: "../x" },
+    },
+  });
+  const bot = project(data, "weather-bot");
+  for (const key of ["homepage", "embed", "image", "pop", "scene", "status", "ascii"]) assert.equal(bot[key], null, key);
+  assert.doesNotMatch(JSON.stringify(data.repos.map((r) => [r.url, r.homepage, r.release, r.releases, r.commits])), /javascript:/);
+});
+
+test("projects keep their recent commits and published releases", async () => {
   const data = await graphqlData();
-  const pip = data.repos.find((r) => r.name === "pip");
+  const pip = project(data, "pip");
   assert.deepEqual(
     pip.commits.map((c) => [c.shortSha, c.message]),
     [["0f1e2d3", "Add the candy cane flavour"], ["9a8b7c6", "Teach Pip to nap when you wander off (#4)"]]
   );
-  assert.deepEqual(pip.releases.map((r) => [r.tag, r.name]), [["v1.2.0", "v1.2.0"], ["v1.0.0", "First steps"]]); // no drafts
+  assert.deepEqual(pip.releases.map((r) => [r.tag, r.name]), [["v1.2.0", null], ["v1.0.0", "First steps"]]); // no drafts
   assert.match(pip.readme, /desktop/);
-  // Without a history (old caches), the latest commit and release stand in.
-  const slots = data.repos.find((r) => r.name === "hamster-slots");
-  assert.deepEqual(slots.commits, [slots.latestCommit]);
+  // Without a history (old saved copies), the latest commit and release stand in.
+  const slots = project(data, "hamster-slots");
+  assert.deepEqual(slots.commits.map((c) => c.shortSha), ["a1b2c3d"]);
   assert.equal(slots.releases[0].tag, slots.release.tag);
+});
+
+test("a hidden README is dropped before it's saved, not just before it's shown", async () => {
+  const options = { ...config, repos: { pip: { hideReadme: true } } };
+  const raw = await fetchRaw(options, { token: "t", fetchImpl: graphqlFetch() });
+  assert.equal(raw.repos.find((r) => r.name === "pip").readme, null);
+  assert.ok(raw.repos.find((r) => r.name === "hamster-slots").readme);
+  assert.deepEqual(raw.repos.map((r) => r.name), ["hamster-slots", "pip", "weather-bot"]); // and hidden repos aren't saved at all
+  assert.equal(project(normalize(raw, options), "pip").readme, null);
+});
+
+test("a saved copy without a featured project is noticed", async () => {
+  const data = await graphqlData();
+  assert.deepEqual(missingFeatured(data, { featured: ["Pip", "gone"] }), ["gone"]);
+  assert.deepEqual(missingFeatured(data, {}), []);
 });
 
 // ---------------------------------------------------------------- fetching
@@ -238,13 +340,9 @@ test("without a token it uses REST and stays well inside the anonymous rate limi
   const calls = [];
   const data = await fetchShowcase(config, { token: null, fetchImpl: restFetch(calls) });
   const api = calls.filter((u) => u.startsWith("https://api.github.com"));
-  assert.equal(api.length, 2 + 2 * data.repos.length); // user + repo list, then commits + release per shown repo
+  assert.equal(api.length, 1 + 3 * data.repos.length); // the repo list, then commits, releases and languages per shown repo
   assert.ok(!api.some((u) => /python-scripts|some-fork|charleshageit/.test(u)), "no requests for hidden repos");
-
-  const viaGraphQL = await graphqlData();
-  // REST only knows each repo's latest release, and per-language sizes.
-  const strip = (d) => d.repos.map((r) => ({ ...r, languages: null, releases: null }));
-  assert.deepEqual(strip({ ...data, generatedAt: NOW }), strip(viaGraphQL));
+  assert.deepEqual({ ...data, generatedAt: NOW }, await graphqlData()); // and it's the same site either way
 });
 
 test("falls back to REST when GraphQL fails", async () => {
@@ -261,88 +359,16 @@ test("a rate limit is reported, not swallowed", async () => {
   await assert.rejects(fetchShowcase(config, { fetchImpl }), RateLimitError);
 });
 
-// ---------------------------------------------------------------- rendering
-
-test("rendering escapes GitHub text and drops unsafe URLs", async () => {
-  const html = renderRepoGrid(await graphqlData());
-  assert.ok(!html.includes("<script>alert(1)</script>"));
-  assert.ok(html.includes("&lt;script&gt;alert(1)&lt;/script&gt;"));
-  assert.ok(!/href="javascript:/i.test(html));
-  assert.ok(html.includes("<code>#general</code>"));
-  assert.ok(html.includes("Handle &quot;rain&quot; &amp; &lt;hail&gt;"));
-  assert.equal(safeUrl("javascript:alert(1)"), null);
-  assert.equal(safeUrl("../secret"), null);
-  assert.equal(safeUrl("./img/a.webp"), "./img/a.webp");
-});
-
-test("project cards expose data attributes for filtering", async () => {
-  const html = renderRepoGrid(await graphqlData());
-  assert.equal((html.match(/<article class="repo-card /g) || []).length, 3);
-  assert.match(html, /data-repo="hamster-slots" data-language="typescript" data-frameworks="vite" data-topics="game pixel-art idle-game"/);
-  assert.match(html, /<time datetime="2026-10-07T09:00:00.000Z" data-relative>7 Oct 2026<\/time>/);
-  assert.match(html, /1\.2k<span class="visually-hidden"> stars/);
-  // each card's name opens the project's own page; the code is one click further
-  assert.match(html, /<a class="repo-card__link" href="\/projects\/hamster-slots\/">hamster-slots<\/a>/);
-  assert.match(html, /href="https:\/\/github\.com\/NXT549\/hamster-slots"><svg[^>]*><use href="#i-code"\/><\/svg>Code<\/a>/);
-});
-
-test("spotlight shows the README, release downloads, live link and demo", async () => {
-  const html = renderSpotlight(await graphqlData());
-  assert.ok(html.indexOf('id="project-hamster-slots"') < html.indexOf('id="project-pip"'));
-  assert.match(html, /data-embed="https:\/\/nxt549\.github\.io\/hamster-slots\/"/);
-  assert.match(html, /Play in your browser/);
-  assert.match(html, /href="https:\/\/github\.com\/NXT549\/pip\/releases\/download\/v1\.2\.0\/Pip-Setup-1\.2\.0\.exe"[^>]*>.*Windows/);
-  assert.match(html, />.*Mac<\/a>/);
-  assert.match(html, /README\.md/);
-  // hamster-slots' README just restates its blurb, so only Pip's README is shown
-  assert.equal((html.match(/<figure class="terminal spotlight__readme">/g) || []).length, 1);
-  assert.ok(html.indexOf("spotlight__readme") > html.indexOf('id="project-pip"'));
-  assert.match(html, /spotlight__shot--pixel/);
-  // each plate is printed in its own ink and numbered in spotlight order
-  assert.match(html, /id="project-pip"[^>]* style="--pop: var\(--cherry\)"/);
-  assert.match(html, /id="project-pip"[\s\S]*?<span class="spotlight__no" aria-hidden="true">02<\/span>/);
-  assert.match(html, /spotlight__media spotlight__media--desk/);
-  assert.match(html, /<span class="hand spotlight__note">that&#39;s him<br \/>up the top too!<\/span>/);
-  // the blurb's first sentence becomes the tagline
-  assert.match(html, /<p class="spotlight__tagline">A tiny pixel-art jellybean who lives on your desktop\.<\/p>\s*<p class="spotlight__blurb">Pip trots/);
-  assert.match(html, /<span class="badge badge--live spotlight__status">Shipped<\/span>/);
-  // release names show when they say more than the version
-  assert.match(html, /<\/svg>v1\.9\.1 &quot;Welcome Mat&quot;<\/a>/);
-  assert.match(html, /<\/svg>v1\.2\.0<\/a>/);
-  // the hero sits above the spotlight, so no spotlight image should compete with it for LCP
-  assert.doesNotMatch(html, /loading="eager"/);
-  assert.match(html, /<symbol id="i-star"/);
-  assert.match(html, /<h3 class="spotlight__title"><a href="\/projects\/pip\/">Pip<\/a><\/h3>/);
-  assert.match(html, /href="\/projects\/pip\/"><svg[^>]*><use href="#i-sheet"\/><\/svg>Spec sheet<\/a>/);
-});
-
-test("injection replaces only the marked regions and is repeatable", async () => {
-  const data = await graphqlData();
-  const page = `<main>
-    <section id="spotlight">
-      <!-- showcase:spotlight:start -->old<!-- showcase:spotlight:end -->
-    </section>
-    <section id="workbench"><!-- showcase:repos:start -->
-    <!-- showcase:repos:end --></section>
-  </main>`;
-  const once = renderInto(page, data);
-  assert.ok(!once.includes(">old<"));
-  assert.equal(renderInto(once, data), once);
-  assert.ok(once.startsWith("<main>\n    <section id=\"spotlight\">"));
-  assert.throws(() => inject("<p>no markers</p>", "repos", "x"), /missing the <!-- showcase:repos:start -->/);
-});
-
-test("does and how steps are cleaned up and capped", async () => {
-  const raw = await fetchViaGraphQL({ login: "NXT549", token: "t", fetchImpl: graphqlFetch() });
-  const many = Array.from({ length: 12 }, (_, i) => ({ title: ` T${i} `, text: "t" }));
-  const out = normalize(
-    raw,
-    { ...config, repos: { pip: { does: [...many, "nope", { title: 1 }], how: [{ title: "a", text: "b", note: "n" }, { text: "no title" }] } } },
-    { generatedAt: NOW }
-  );
-  const pip = out.repos.find((r) => r.name === "pip");
-  assert.equal(pip.does.length, 8);
-  assert.equal(pip.does[0].title, "T0");
-  assert.deepEqual(pip.how, [{ title: "a", text: "b", note: "n" }]);
-  assert.deepEqual(out.repos.find((r) => r.name !== "pip").how, []);
+test("a hiccup is retried, and an outage is reported", async () => {
+  const rest = restFetch();
+  let failures = 2;
+  const flaky = async (url, init) => {
+    if (failures-- > 0) {
+      if (failures) throw new TypeError("fetch failed");
+      return json({ message: "Bad gateway" }, 502);
+    }
+    return rest(url, init);
+  };
+  assert.equal((await fetchShowcase(config, { fetchImpl: flaky })).repos.length, 3);
+  await assert.rejects(fetchShowcase(config, { fetchImpl: async () => json({}, 503) }), /-> 503/);
 });

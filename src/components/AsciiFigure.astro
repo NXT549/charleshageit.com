@@ -1,50 +1,81 @@
 ---
-// One picture in the sketchbook, in a little terminal window: the file name on its title bar, its frames
-// stacked in one cell (src/scripts/ascii.ts steps through them while it's on screen), a caption and a copy
-// button. `piece` comes from src/lib/ascii.ts.
-import "../styles/ascii.css";
-import { icon } from "../../showcase/render.mjs";
+// One picture in the sketchbook, printed as a block of solid ink: a little terminal window with the file name on its
+// title bar, the frames (src/scripts/ascii.ts steps through them while it's on screen), a caption and a copy button.
+// `piece` comes from src/lib/ascii.ts. Without the script, or for reduced motion, it shows the last frame: the
+// finished picture.
+import Icon from "./Icon.astro";
 import type { Piece } from "../lib/ascii";
+import { plural } from "../lib/format";
 
 interface Props {
-  piece: Piece;
+  piece: Omit<Piece, "group">;
   /** A handwritten note on the caption. */
   note?: string;
+  /** What the caption says about the picture, instead of its size. */
+  meta?: string;
+  /** The banner maker writes in this one. */
+  banner?: boolean;
 }
 
-const { piece, note } = Astro.props;
+const { piece, note, banner = false } = Astro.props;
 const count = piece.frames.length;
 const lines = piece.frames.flatMap((frame) => frame.split("\n"));
 const cols = Math.max(...lines.map((line) => line.length));
 const rows = Math.max(...piece.frames.map((frame) => frame.split("\n").length));
-// Narrow art is drawn bigger so it stays easy to see; wide art keeps to a size that fits a column.
-const size = cols <= 32 ? "lg" : cols <= 56 ? "sm" : "xs";
-const meta = `${count} ${count === 1 ? "frame" : "frames"} · ${cols}×${rows}`;
-const label = `${piece.title}${count > 1 ? `, ${count} frames` : ""}`;
+const { meta = `${plural(count, "frame")} · ${cols}×${rows}` } = Astro.props;
 ---
 
-<figure class="terminal ascii-figure ascii-sheet" data-tint={piece.tint} data-size={size} aria-labelledby={`art-${piece.id}`}>
+<figure class="terminal ascii-figure" data-tint={piece.tint} style={`--cols: ${cols}`} aria-labelledby={`art-${piece.id}`} data-rise>
   <div class="terminal__bar">
     <span class="terminal__dots" aria-hidden="true"><i></i><i></i><i></i></span>
-    <span class="terminal__title" aria-hidden="true">{piece.file}</span>
+    <span class="label terminal__title" aria-hidden="true">{piece.file}</span>
+    {count > 1 && <button class="ascii-pause js-only" type="button" aria-pressed="false" data-pause><Icon name="pause" /><Icon name="play" /><span class="visually-hidden">Pause {piece.title}</span></button>}
   </div>
-  <div class="terminal__body ascii-body">
-    <div class="ascii-stage" data-frames data-interval={piece.interval || undefined} role="img" aria-label={label}>
+  <div class="ascii-body">
+    <div class="ascii-stage" data-frames data-interval={piece.interval || undefined} data-banner-out={banner || undefined} role="img" aria-label={piece.title}>
       {piece.frames.map((frame) => <pre class="ascii-frame" aria-hidden="true">{frame}</pre>)}
     </div>
-    <figcaption class="ascii-caption">
-      <div class="ascii-caption__text">
-        <h3 id={`art-${piece.id}`}>{piece.title}</h3>
-        <span class="ascii-meta">{meta}</span>
-        {note && <span class="hand">{note}</span>}
-      </div>
-      <button class="btn btn--ghost btn--sm ascii-copy" type="button" data-copy-art aria-label={`Copy ${piece.title}`} hidden>
-        <Fragment set:html={icon("copy")} /><span>copy</span>
-      </button>
-    </figcaption>
   </div>
+  <figcaption>
+    <div class="ascii-caption">
+      <h3 id={`art-${piece.id}`}>{piece.title}</h3>
+      <span class="label">{meta}</span>
+      {note && <span class="hand">{note}</span>}
+    </div>
+    <button class="btn btn--sm js-only" type="button" data-copy-art><Icon name="copy" /><span>copy</span><span class="visually-hidden"> {piece.title}</span></button>
+  </figcaption>
 </figure>
 
 <script>
   import "../scripts/ascii";
 </script>
+
+<style>
+  .ascii-figure { --art-min: var(--text-xs); --side: var(--space-5); margin: 0; min-width: 0; display: flex; flex-direction: column; }
+  @media (max-width: 560px) { .ascii-figure { --side: var(--space-3); } }
+  @media (max-width: 389px) { .ascii-figure { --art-min: var(--text-2xs); } }
+  .ascii-pause { display: grid; place-items: center; width: 32px; height: 32px; margin-right: -8px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--on-ink-faint); cursor: pointer; }
+  .ascii-pause:hover { color: var(--on-ink); }
+  .ascii-pause :global(.icon) { grid-area: 1 / 1; }
+  .ascii-pause[aria-pressed="false"] :global(.icon:nth-child(2)), .ascii-pause[aria-pressed="true"] :global(.icon:first-child) { visibility: hidden; }
+
+  /* Windows in a row are as tall as the tallest: the picture sits in the middle, the caption along the bottom. */
+  .ascii-body { container-type: inline-size; flex: 1; display: grid; min-width: 0; padding: var(--space-4) var(--side); }
+  /* Frames share one cell, so the window never changes size. Wide pictures scroll inside it and never push the
+     page; the script gives the stage a tab stop while it overflows, so keyboard users can scroll it too. */
+  .ascii-stage { display: grid; align-content: center; justify-items: start; justify-items: safe center; min-width: 0; max-width: 100%; overflow-x: auto; scrollbar-width: thin; scrollbar-color: var(--on-ink-faint) transparent; padding-bottom: var(--space-1); }
+  .ascii-stage[data-banner-out] { justify-items: start; }
+  /* A picture is drawn as big as its window lets it be (a character of Geist Mono is 0.6em wide), within reason. */
+  .ascii-frame { grid-area: 1 / 1; padding: 0; border-radius: 0; overflow: visible; background: none; font: 400 clamp(var(--art-min), 100cqi / (var(--cols) * 0.605), var(--text-xl)) / var(--leading-art) var(--font-mono); white-space: pre; }
+  [data-tint="cyan"] .ascii-frame { color: var(--spot-2); }
+  [data-tint="yellow"] .ascii-frame { color: var(--spot); }
+  [data-tint="green"] .ascii-frame { color: var(--on-ink-ok); }
+  .ascii-frame:not(:last-child) { display: none; }
+  .is-live .ascii-frame { display: block; visibility: hidden; }
+  .is-live .ascii-frame.is-on { visibility: visible; }
+
+  figcaption { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--space-2) var(--space-3); padding: 0 var(--side) var(--space-5); }
+  .ascii-caption { display: grid; gap: var(--space-1); justify-items: start; min-width: 0; }
+  .ascii-caption h3 { font: 650 var(--text-base) / 1.3 var(--font-sans); letter-spacing: 0; }
+  .ascii-caption .hand { color: var(--spot); }
+</style>

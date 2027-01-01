@@ -1,0 +1,9 @@
+---
+// A date: "3 Dec 2026", until src/scripts/page.ts turns it into "3 days ago".
+import { date } from "../lib/format";
+
+interface Props { iso: string }
+const { iso } = Astro.props;
+---
+
+<time datetime={iso} data-relative>{date(iso)}</time>

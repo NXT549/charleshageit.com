@@ -1,21 +1,22 @@
 // The hero's terminal turns into a little shell once its intro has typed itself out.
-// Visitors can list and open projects, read about Charles and boss Pip around (`pip mint`, `pip say hi`).
+// Visitors can list and open projects, read about Charles and boss Pip around (`pip grape`, `pip say hi`).
 // Everything is built from the showcase data the page embeds in <script id="shell-data">, so new repos
 // show up here by themselves. Pip listens for "pip" events on window (src/components/Pip.astro).
 
-export interface ShellProject {
+interface ShellProject {
   name: string;
   title: string;
   tagline: string;
-  url: string | null;
+  /** Where to play it or see it, if that's anywhere. */
   live: string | null;
-  featured: boolean;
   downloads: string[];
 }
 
 export interface ShellData {
+  os: string;
   github: string;
-  facts: { shipped: number; languages: string[] };
+  shipped: number;
+  languages: string[];
   projects: ShellProject[];
 }
 
@@ -38,7 +39,7 @@ const HELP: [string, string][] = [
   ["clear", "tidy up"],
 ];
 
-export function mountShell(body: HTMLElement, data: ShellData) {
+function mountShell(body: HTMLElement, data: ShellData) {
   const promptLine = body.querySelector<HTMLElement>("[data-shell-prompt]");
   const pipCanvas = document.getElementById("pip");
   if (!promptLine) return;
@@ -66,12 +67,15 @@ export function mountShell(body: HTMLElement, data: ShellData) {
   promptLine.querySelector(".cursor")?.remove();
   promptLine.append(form);
   body.classList.add("shell");
+  // Nobody should have to wait for the intro: once you're in the terminal, it's all there.
+  body.addEventListener("focusin", () => body.classList.add("is-typed"), { once: true });
 
   // ---------- output ----------
-  const prompt = (who: string) => {
+  // The same as src/components/Prompt.astro.
+  const prompt = () => {
     const p = document.createElement("span");
     p.className = "prompt";
-    p.innerHTML = `${who}@workshop<span class="prompt__path">:~</span><span class="prompt__sym">$</span>`;
+    p.innerHTML = '<span class="prompt__host">you@workshop:</span><span class="prompt__path">~</span><span class="prompt__sym">$</span>';
     return p;
   };
 
@@ -82,11 +86,10 @@ export function mountShell(body: HTMLElement, data: ShellData) {
     log.append(line);
   };
 
-  const link = (text: string, href: string, external = false) => {
+  const link = (text: string, href: string) => {
     const a = document.createElement("a");
     a.href = href;
     a.textContent = text;
-    if (external) a.rel = "noopener";
     return a;
   };
 
@@ -105,14 +108,6 @@ export function mountShell(body: HTMLElement, data: ShellData) {
       data.projects.find((p) => p.name.toLowerCase() === s || p.title.toLowerCase() === s) ??
       data.projects.find((p) => p.name.toLowerCase().startsWith(s) || p.title.toLowerCase().startsWith(s))
     );
-  };
-
-  const pointAt = (el: HTMLElement) => {
-    el.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "center" });
-    el.classList.add("is-pointed");
-    setTimeout(() => el.classList.remove("is-pointed"), 1800);
-    // The terminal is off screen now; let go of the keyboard on phones.
-    input.blur();
   };
 
   const go = (href: string, label: string) => {
@@ -185,17 +180,13 @@ export function mountShell(body: HTMLElement, data: ShellData) {
         if (!arg) return print(["play what? try ", strong(`play ${(data.projects.find((p) => p.live) ?? data.projects[0])?.name ?? "something"}`)]);
         const p = find(arg);
         if (!p) return notFound(name, arg);
-        const card = document.getElementById(`project-${p.name}`);
-        const demo = card?.querySelector<HTMLButtonElement>("[data-embed]:not([hidden])");
-        if (card && demo) {
-          if (!card.querySelector(".spotlight__frame")) demo.click();
-          pointAt(card);
-          return print(`→ loading ${p.title}, have fun!`);
+        // Right here in a window (src/components/Player.astro), or on its own page where that button isn't shown.
+        const demo = document.querySelector<HTMLButtonElement>(`[data-play="${CSS.escape(p.name)}"]`);
+        if (demo?.offsetParent) {
+          print(`→ loading ${p.title}, have fun!`);
+          return demo.click();
         }
-        if (p.live) {
-          window.open(p.live, "_blank", "noopener");
-          return print(["→ opening ", link(p.live, p.live, true)]);
-        }
+        if (p.live) return go(p.live, `opening ${p.title}`);
         if (p.downloads.length) return print([`${p.title} lives on your desktop, not in a browser. grab it for ${p.downloads.join(" or ")}: `, strong(`open ${p.name}`)]);
         return print(`${p.title} doesn't run in a browser (yet).`);
       }
@@ -208,7 +199,7 @@ export function mountShell(body: HTMLElement, data: ShellData) {
           return print([
             "I'm Charles. I build little things for fun, mostly by vibe coding: " +
               "I describe it, an AI helps write it, and we go back and forth until it feels right. ",
-            link("more about me", "#about"),
+            link("more about me", "/about/"),
           ]);
         }
         if (/^\.?snacks/.test(file)) return print("chips. more chips. one suspicious jellybean (don't tell Pip).");
@@ -263,10 +254,10 @@ export function mountShell(body: HTMLElement, data: ShellData) {
         const info: (string | Node)[] = [
           strong(user),
           "-".repeat(user.length),
-          "OS: WorkshopOS 2026.11 (riso edition)",
+          `OS: ${data.os}`,
           "Host: one very tidy desk",
-          `Projects: ${data.projects.length} (${data.facts.shipped} shipped)`,
-          `Stack: ${data.facts.languages.join(", ") || "vibes"}`,
+          `Projects: ${data.projects.length} (${data.shipped} shipped)`,
+          `Stack: ${data.languages.join(", ") || "vibes"}`,
           `Ink: licorice + ${document.documentElement.dataset.flavour || "cherry"}`,
           "Shell: vibe-sh",
           "Fuel: too many snacks",
@@ -332,7 +323,7 @@ export function mountShell(body: HTMLElement, data: ShellData) {
       case "ping":
         return print("pong");
       case "uname":
-        return print("WorkshopOS 2026.11 (riso edition)");
+        return print(data.os);
       default: {
         const p = find(name);
         if (p) return print(["did you mean ", strong(`open ${p.name}`), "?"]);
@@ -376,7 +367,7 @@ export function mountShell(body: HTMLElement, data: ShellData) {
     e.preventDefault();
     const value = input.value;
     input.value = "";
-    print([prompt("you"), value], "");
+    print([prompt(), value], "");
     if (value.trim()) {
       history.push(value.trim());
       cursor = history.length;

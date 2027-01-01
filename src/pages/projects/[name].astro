@@ -1,432 +1,244 @@
 ---
-// A spec sheet for every project on the page, laid out as an entry in the catalogue: what it is, how to
-// get it, what it's made of, what changed lately, and its whole README. Built from the same GitHub data
-// as the cards, so new repos get one too.
+// A page for every project: what it is and how to try it, what it does, how it works, what's changed lately and its
+// whole README. The words and pictures come from showcase/config.json and the facts from GitHub, so a new repo gets
+// a page too: a shorter one, with its README unfolded.
 import Page from "../../layouts/Page.astro";
-import Pip from "../../components/Pip.astro";
+import Actions from "../../components/Actions.astro";
 import AsciiFigure from "../../components/AsciiFigure.astro";
+import Icon from "../../components/Icon.astro";
+import Mount from "../../components/Mount.astro";
+import Picture from "../../components/Picture.astro";
+import Pip from "../../components/Pip.astro";
+import Player from "../../components/Player.astro";
+import Readme from "../../components/Readme.astro";
+import Rich from "../../components/Rich.astro";
+import SectionHead from "../../components/SectionHead.astro";
+import Status from "../../components/Status.astro";
+import Steps from "../../components/Steps.astro";
+import Time from "../../components/Time.astro";
 import { getPiece } from "../../lib/ascii";
-import { getShowcase, type Repo } from "../../lib/showcase";
-import { renderReadme } from "../../lib/readme";
-import {
-  cloneButton,
-  esc,
-  icon,
-  iconSprite,
-  liveLabel,
-  releaseTag,
-  richText,
-  safeUrl,
-  splitBlurb,
-  stats,
-  statusBadge,
-  tagList,
-  time,
-} from "../../../showcase/render.mjs";
+import { date, plural } from "../../lib/format";
+import { describe, projectSchema } from "../../lib/seo";
+import { getCatalogue, plate, projectPath, type Project } from "../../lib/showcase";
 import { SITE } from "../../lib/site";
-import "../../styles/prose.css";
 
 export async function getStaticPaths() {
-  const data = await getShowcase();
-  // Featured projects first, in their spotlight order, then the rest by last push: the plate numbers.
-  const order = [...data.featured, ...data.repos.filter((r) => !r.featured).map((r) => r.name)];
-  const repos = order.map((n) => data.repos.find((r) => r.name === n)!);
-  return repos.map((repo, i) => ({
-    params: { name: repo.name },
-    props: { repo, index: i, prev: repos[i - 1] ?? null, next: repos[i + 1] ?? null },
+  const projects = await getCatalogue();
+  return projects.map((project, i) => ({
+    params: { name: project.name },
+    // Round and round: the last one leads back to the first.
+    props: { project, others: projects.length > 1 ? [projects.at(i - 1)!, projects[(i + 1) % projects.length]] : [] },
   }));
 }
 
-interface Commit { sha: string; shortSha?: string; message: string; date: string; url: string }
-interface Release { tag: string; name: string; date: string | null; url: string; prerelease?: boolean }
-interface Download { label: string; url: string; name?: string }
-interface Props { repo: Repo; index: number; prev: Repo | null; next: Repo | null }
+interface Props { project: Project; others: Project[] }
+const { project: p, others } = Astro.props;
 
-const { repo, index, prev, next } = Astro.props;
-const sheet = `P-${String(index + 1).padStart(2, "0")}`;
-
-const r = repo as Repo & {
-  fullName: string;
-  blurb: string | null;
-  highlights: string[];
-  embed: string | null;
-  image: { src: string; alt: string; width: number | null; height: number | null; pixelArt: boolean } | null;
-  scene: string | null;
-  note: string | null;
-  does: { title: string; text: string }[];
-  how: { title: string; text: string; note: string | null }[];
-  status: string | null;
-  forks: number;
-  createdAt: string | null;
-  languages: { name: string; slug: string; color: string | null; share: number }[];
-  commits: Commit[];
-  releases: Release[];
-  release: { tag: string; downloads: Download[] } | null;
-  readme: string | null;
-  /** A piece from the sketchbook (src/lib/ascii.ts) drawn on this sheet, by its id. */
-  ascii: string | null;
-};
-
-const [tagline, blurb] = splitBlurb(r.blurb || r.description || "");
-const repoUrl = safeUrl(r.url);
-const live = safeUrl(r.homepage);
-const embed = safeUrl(r.embed);
-// Card images are page-relative ("./img/x.webp") for the home page; from here they need the site root.
-const src = r.image ? safeUrl(r.image.src) : null;
-const img = src && !/^https?:/i.test(src) ? src.replace(/^\.?\/?/, "/") : src;
-// Pip's own sheet gets the real Pip, walking about (his blurb says he's "up the top").
-const livePip = r.name === "pip";
-const art = await getPiece(r.ascii);
-const readme = r.readme ? renderReadme(r.readme, { fullName: r.fullName, title: r.title, name: r.name }) : null;
-
-const actions = [
-  live ? `<a class="btn btn--primary" href="${esc(live)}">${icon("play")}${esc(liveLabel(r))}</a>` : "",
-  ...(r.release?.downloads ?? []).map(
-    (d) => `<a class="btn btn--secondary" href="${esc(safeUrl(d.url) || "#")}" title="${esc(d.name || d.label)}">${icon("download")}${esc(d.label)}</a>`
-  ),
-  repoUrl ? `<a class="btn btn--ghost" href="${esc(repoUrl)}">${icon("code")}See the code</a>` : "",
-  cloneButton(r),
-].join("");
-
-const fmt = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
-const date = (iso: string | null | undefined) => (iso ? fmt.format(new Date(iso)) : "—");
-
-const spec = [
-  ["Language", r.language?.name ?? "—"],
-  ["Frameworks", r.frameworks.length ? r.frameworks.join(", ") : "—"],
-  ["Latest release", r.releases[0]?.tag ?? "none yet"],
-  ["Started", date(r.createdAt)],
-  ["Last push", date(r.pushedAt)],
-  ["Stars", String(r.stars)],
-];
-
-const materials = r.languages.filter((l) => l.share >= 0.5);
-const title = `${r.title} · ${SITE.name}`;
-const description = tagline || `${r.title}, one of the little things in Charles's workshop.`;
+const art = await getPiece(p.ascii);
+const inks = ["--spot", "--ink", "--spot-2", "--ink-faint"];
+const materials = p.languages.filter((l) => l.share >= 1).slice(0, inks.length);
+const pop = (project: Project) => (project.pop ? `--pop: var(--${project.pop})` : undefined);
 ---
 
 <Page
-  title={title}
-  description={description}
-  current="projects"
-  sheet={sheet}
-  image={`/og/projects/${r.name}.png`}
-  imageAlt={`${r.title}: a printed card with Pip standing on a disc of cherry ink.`}
+  title={`${p.title} · ${SITE.name}`}
+  description={describe(p)}
+  schema={projectSchema(p)}
+  section="projects"
+  sheet={`Page ${plate(p)}`}
+  image={`/og/projects/${p.name}.png`}
+  imageAlt={`${p.title}: a printed card with ${p.image && !p.image.pixelArt ? "a picture of it and Pip standing on top" : "a big Pip on it"}.`}
 >
-  <Fragment set:html={iconSprite()} />
-
-  <section class="container proj-top">
-    <div class="proj-intro">
-      <nav class="proj-crumbs" aria-label="Breadcrumb">
-        <a href="/#workbench">~/projects</a><span aria-hidden="true">/</span><span aria-current="page">{r.name}</span>
-      </nav>
-      <Fragment set:html={statusBadge(r, "proj-status")} />
-      <p class="eyebrow">Plate {sheet} · Project</p>
-      <h1>{r.title}</h1>
-      {tagline && <p class="lede proj-tagline" set:html={richText(tagline)} />}
-      {blurb && <p class="proj-blurb" set:html={richText(blurb)} />}
-      {
-        r.highlights.length > 0 && (
-          <ul class="spotlight__highlights proj-highlights">
-            {r.highlights.map((h) => <li set:html={richText(h)} />)}
-          </ul>
-        )
-      }
-      <div class="repo-actions" set:html={actions} />
+  <section class="container top">
+    <div class="top__words">
+      <p class="label top__label"><span class="num">{plate(p)}</span>{p.kind ?? "Project"}</p>
+      <h1 class="headline">{p.title}</h1>
+      {p.tagline && <p class="top__tagline"><Rich text={p.tagline} /></p>}
+      {p.blurb && <p class="lede"><Rich text={p.blurb} /></p>}
+      <Actions project={p} page />
     </div>
-
-    <figure class="proj-fig glow" style={r.pop ? `--pop: var(--${r.pop})` : undefined}>
-      {livePip ? <div class="proj-pip"><Pip hint="that's him! click him" /></div> : (
-      <div class:list={["spotlight__media proj-media", r.scene && `spotlight__media--${r.scene}`]}>
-        {
-          img ? (
-            <img
-              class:list={["spotlight__shot", r.image?.pixelArt && "spotlight__shot--pixel"]}
-              src={img}
-              alt={r.image?.alt ?? ""}
-              width={r.image?.width ?? undefined}
-              height={r.image?.height ?? undefined}
-              decoding="async"
-              fetchpriority="high"
-            />
-          ) : (
-            <div class="spotlight__placeholder" aria-hidden="true"><span class="proj-placeholder__path">~/</span>{r.name}<span class="cursor" /></div>
-          )
-        }
-        {r.note && <span class="hand spotlight__note" set:html={esc(r.note).replace(/\n/g, "<br />")} />}
-        {
-          embed && (
-            <button class="btn btn--primary btn--sm spotlight__demo" type="button" data-embed={embed} data-title={`${r.title} demo`} hidden>
-              <Fragment set:html={icon("play")} />
-              <span>Try it right here</span>
-            </button>
-          )
-        }
-      </div>
+    <div class="glow top__picture" style={pop(p)}>
+      {p.name === "pip" ? (
+        /* His blurb says he lives on your desktop. Here he lives on his own page. */
+        <div class="top__pip"><Pip label="Pip, live" hint="that's him! click him" /></div>
+      ) : (
+        <Mount project={p} sizes="(min-width: 940px) 560px, 92vw" eager>
+          {p.embed && <button class="btn btn--primary btn--sm js-only top__try" type="button" data-play={p.name} data-src={p.embed} data-title={p.title}><Icon name="play" />Try it right here</button>}
+        </Mount>
       )}
-      <figcaption class="proj-caption">
-        <span>Plate {sheet}</span>
-        <span>{r.title}</span>
-        <a href={repoUrl ?? undefined}>{r.fullName}</a>
-      </figcaption>
-    </figure>
+      <Status project={p} class="top__status" />
+    </div>
   </section>
 
-  {
-    art && (
-      <section class="container proj-ascii" aria-labelledby="ascii-title">
-        <header class="section-head">
-          <p class="eyebrow">Plate {sheet} · In plain text</p>
-          <h2 id="ascii-title">In <span class="text-pop">characters</span></h2>
-          <p class="sub">The same picture, drawn with nothing but letters and punctuation.</p>
-        </header>
+  <section class="container" aria-label="Specifications">
+    <dl class="spec">
+      <div class="spec__made">
+        <dt class="label">Made with</dt>
+        <dd>
+          {[...p.languages.slice(0, 1).map((l) => l.name), ...p.frameworks.map((f) => f.label)].join(", ") || "Bits and pieces"}
+          {materials.length > 1 && (
+            <>
+              <span class="spec__bar" aria-hidden="true">{materials.map((l, i) => <i style={`flex-grow: ${l.share}; background: var(${inks[i]})`} />)}</span>
+              <span class="spec__shares">{materials.map((l, i) => <span><i class="bean" style={`--bean: var(${inks[i]})`} />{l.name} {Math.round(l.share)}%</span>)}</span>
+            </>
+          )}
+        </dd>
+      </div>
+      <div><dt class="label">Release</dt><dd>{p.release ? <a href={p.release.url}>{p.release.tag}</a> : "None yet"}{p.release && <span class="spec__more spec__when"><Time iso={p.release.date} /></span>}</dd></div>
+      <div><dt class="label">Started</dt><dd>{date(p.createdAt)}</dd></div>
+      <div><dt class="label">Last change</dt><dd class="spec__when"><Time iso={p.changedAt} /></dd></div>
+      {p.stars > 0 && <div><dt class="label">On GitHub</dt><dd>{plural(p.stars, "star")}</dd></div>}
+    </dl>
+  </section>
+
+  {p.shots.length > 0 && (
+    <section class="container section shots" aria-label="Pictures">
+      {p.shots.map((shot) => (
+        <figure data-rise>
+          <Picture picture={shot} sizes={p.shots.length > 1 ? "(min-width: 760px) 560px, 92vw" : "(min-width: 760px) 760px, 92vw"} />
+          {shot.caption && <figcaption class="hand">{shot.caption}</figcaption>}
+        </figure>
+      ))}
+    </section>
+  )}
+
+  {p.does.length > 0 && (
+    <section class="container section" aria-labelledby="does-title">
+      <SectionHead label="Features" id="does-title">What it <span class="text-pop">does</span></SectionHead>
+      <ul class="does">
+        {p.does.map((d) => <li data-rise><h3>{d.title}</h3><p><Rich text={d.text} /></p></li>)}
+      </ul>
+    </section>
+  )}
+
+  {p.how.length > 0 && (
+    <section class="container section" aria-labelledby="how-title">
+      <SectionHead label="Inner workings" id="how-title">How it <span class="text-pop">works</span></SectionHead>
+      <Steps steps={p.how} />
+    </section>
+  )}
+
+  {art && (
+    <section class="container section" aria-labelledby="art-title">
+      <SectionHead label="From the sketchbook" id="art-title">In <span class="text-pop">plain text</span></SectionHead>
+      <div class="art">
         <AsciiFigure piece={art} />
-      </section>
-    )
-  }
+        <p class="lede" data-rise>Most things here end up drawn in letters and punctuation sooner or later. <a href="/ascii/">The rest are in the sketchbook.</a></p>
+      </div>
+    </section>
+  )}
 
-  {
-    r.does.length > 0 && (
-      <section class="container proj-does" aria-labelledby="does-title">
-        <header class="section-head">
-          <p class="eyebrow">Plate {sheet} · Preview</p>
-          <h2 id="does-title">What it <span class="text-pop">does</span></h2>
-        </header>
-        <ul class="does-grid">
-          {r.does.map((d, i) => (
-            <li class="panel does-card" style={`--n: "${String(i + 1).padStart(2, "0")}"`}>
-              <h3>{d.title}</h3>
-              <p set:html={richText(d.text)} />
-            </li>
-          ))}
-        </ul>
-      </section>
-    )
-  }
-
-  {
-    r.how.length > 0 && (
-      <section class="container proj-how" aria-labelledby="how-title">
-        <header class="section-head">
-          <p class="eyebrow">Plate {sheet} · Inner workings</p>
-          <h2 id="how-title">How it <span class="text-pop">works</span></h2>
-        </header>
-        <ol class="how">
-          {r.how.map((h, i) => (
-            <li class="how__step">
-              <span class="how__dot" aria-hidden="true">{i + 1}</span>
-              <div class="panel how__card">
-                <h3>{h.title}</h3>
-                <p set:html={richText(h.text)} />
-                {h.note && <span class="hand how__note">{h.note}</span>}
-              </div>
-            </li>
-          ))}
-        </ol>
-      </section>
-    )
-  }
-
-  {
-    r.does.length === 0 && r.how.length === 0 && (
-      <section class="container proj-draft" aria-label="Still being drawn">
-        <div class="panel proj-draft__box">
-          <span class="badge badge--wip" style="--rot: -3deg">Still at the printer</span>
-          <p>The "what it does" and "how it works" pages for {r.title} aren't printed yet. The whole README is below in the meantime.</p>
+  {p.commits.length > 0 && (
+    <section class="container section" aria-labelledby="changes-title">
+      <SectionHead label="From GitHub" id="changes-title">Lately <Fragment slot="aside"><a href={`/log/?project=${p.name}`}>See them all in the log</a></Fragment></SectionHead>
+      <div class="lately">
+        <div>
+          <h3 class="label">Changes</h3>
+          <ol class="ledger quiet">
+            {p.commits.slice(0, 6).map((c) => <li><a href={c.url}>{c.message}</a><Time iso={c.date} /></li>)}
+          </ol>
         </div>
-      </section>
-    )
-  }
-
-  <section class="container proj-body">
-    <aside class="proj-aside" aria-label="Project details">
-      <div class="panel proj-panel">
-        <h2 class="proj-panel__title">Spec</h2>
-        <dl class="proj-spec">
-          {spec.map(([k, v]) => <div><dt>{k}</dt><dd>{v}</dd></div>)}
-        </dl>
-        <div class="repo-meta" set:html={stats(r) + releaseTag(r, { named: true })} />
-        <Fragment set:html={tagList(r, 12)} />
-      </div>
-
-      {
-        materials.length > 0 && (
-          <div class="panel proj-panel">
-            <h2 class="proj-panel__title">Materials</h2>
-            <div class="proj-bar" aria-hidden="true">
-              {materials.map((l) => <span style={`--w: ${l.share}%; --c: ${l.color ?? "var(--ink-faint)"}`} />)}
-            </div>
-            <ul class="proj-materials">
-              {materials.map((l) => (
-                <li><i style={`--c: ${l.color ?? "var(--ink-faint)"}`} />{l.name}<span>{l.share}%</span></li>
-              ))}
-            </ul>
-          </div>
-        )
-      }
-
-      {
-        r.releases.length > 0 && (
-          <div class="panel proj-panel">
-            <h2 class="proj-panel__title">Releases</h2>
-            <ol class="proj-list">
-              {r.releases.slice(0, 6).map((rel) => (
-                <li>
-                  <a href={safeUrl(rel.url) ?? undefined}>{rel.tag}</a>
-                  {rel.name && rel.name !== rel.tag && rel.name.replace(/^v/, "") !== rel.tag.replace(/^v/, "") && <span class="proj-list__msg">{rel.name}</span>}
-                  {rel.date && <Fragment set:html={time(rel.date)} />}
-                </li>
-              ))}
+        {p.releases.length > 0 && (
+          <div>
+            <h3 class="label">Releases</h3>
+            <ol class="ledger quiet">
+              {p.releases.slice(0, 6).map((r) => <li><span><a href={r.url}>{r.tag}</a>{r.name && ` ${r.name}`}</span><Time iso={r.date} /></li>)}
             </ol>
           </div>
-        )
-      }
-
-      {
-        r.commits.length > 0 && (
-          <div class="panel proj-panel">
-            <h2 class="proj-panel__title">Recent changes</h2>
-            <ol class="proj-list">
-              {r.commits.slice(0, 8).map((c) => (
-                <li>
-                  <a href={safeUrl(c.url) ?? undefined}><code>{c.shortSha ?? c.sha.slice(0, 7)}</code></a>
-                  <span class="proj-list__msg">{c.message}</span>
-                  <Fragment set:html={time(c.date)} />
-                </li>
-              ))}
-            </ol>
-            <a class="proj-more" href="/log/">the whole workshop log →</a>
-          </div>
-        )
-      }
-    </aside>
-
-    <article class="panel proj-readme" aria-labelledby="readme-title">
-      <div class="proj-readme__bar">
-        <h2 id="readme-title">{r.name}/README.md</h2>
-        {repoUrl && <a href={repoUrl}>on GitHub</a>}
+        )}
       </div>
-      <div class="proj-readme__body readme">
-        {readme ? <Fragment set:html={readme} /> : <p>No README yet. {repoUrl && <a href={repoUrl}>See the code on GitHub</a>}</p>}
-      </div>
-    </article>
-  </section>
+    </section>
+  )}
 
-  <nav class="container proj-pager" aria-label="More projects">
-    {prev ? <a class="btn btn--ghost" href={`/projects/${prev.name}/`}>← {prev.title}</a> : <a class="btn btn--ghost" href="/">← The workshop</a>}
-    {next ? <a class="btn btn--ghost" href={`/projects/${next.name}/`}>{next.title} →</a> : <a class="btn btn--ghost" href="/#workbench">Everything else →</a>}
-  </nav>
+  {p.readme && <div class="container section"><Readme project={p} open={!p.does.length && !p.how.length} /></div>}
+
+  {others.length > 0 && (
+    <nav class="container section pager" aria-label="More projects">
+      {others.map((other, i) => (
+        <a class="glow" href={projectPath(other)} style={pop(other)} rel={i ? "next" : "prev"}>
+          <span class="label">{i ? "Next" : "Previous"}</span>
+          <span class="pager__title">{other.title}</span>
+          <span>{other.tagline}</span>
+        </a>
+      ))}
+    </nav>
+  )}
+  {p.embed && <Player />}
 </Page>
 
 <style>
-  .proj-top { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-7) var(--space-8); align-items: start; padding-top: var(--space-7); }
-  @media (min-width: 940px) { .proj-top { grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); align-items: center; padding-top: var(--space-8); } }
-  .proj-intro { display: grid; gap: var(--space-4); justify-items: start; min-width: 0; }
-  .proj-intro h1 { font-size: var(--text-page); text-shadow: 0.035em 0.035em 0 var(--spot); overflow-wrap: anywhere; }
-  .proj-crumbs { display: flex; gap: var(--space-2); font: 500 var(--text-xs) / 1 var(--font-mono); letter-spacing: 0.04em; color: var(--ink-faint); }
-  .proj-crumbs [aria-current] { color: var(--ink); }
-  :global(.proj-status) { --rot: -4deg; }
-  .proj-tagline { color: var(--ink); font-weight: 600; }
-  .proj-blurb { color: var(--ink-soft); max-width: 60ch; }
-  .proj-highlights { margin: 0; }
-  .proj-intro :global(.repo-actions) { margin-top: var(--space-3); }
+  .top { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-7) var(--space-8); align-items: center; padding-block: var(--space-7); }
+  @media (min-width: 940px) { .top { grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); padding-block: var(--space-8); } }
+  .top__words { display: grid; gap: var(--space-4); justify-items: start; min-width: 0; }
+  .top__words h1 { padding-bottom: 0.06em; overflow-wrap: anywhere; }  /* room for the tail of a p */
+  .top__label { display: flex; align-items: center; gap: 10px; }
+  .top__tagline { font-size: var(--text-xl); font-weight: 600; line-height: 1.35; text-wrap: balance; }
+  .top__words .lede { font-size: var(--text-base); max-width: 58ch; }
+  .top__words :global(.actions) { margin-top: var(--space-3); }
+  .top__picture { --lift: 12px; --dot: 7px; min-width: 0; }
+  .top__picture:is(:hover, :focus-within) { translate: none; }
+  .top__picture:is(:hover, :focus-within)::after { translate: var(--lift) var(--lift); }
+  .top__picture > :global(.mount), .top__pip { border-radius: calc(var(--radius-lg) - var(--stroke)); }
+  .top__picture :global(.top__status) { position: absolute; left: var(--space-3); top: -10px; }
+  .top__try { position: absolute; right: var(--space-3); bottom: var(--space-3); border-color: var(--paper); }
+  @media (max-width: 719px) { .top__try { display: none; } }
+  .top__pip { position: relative; isolation: isolate; overflow: hidden; padding: var(--space-7) var(--space-5) var(--space-4); }
+  /* the other ink, coming up like a sun behind his runway */
+  .top__pip::before { content: ""; position: absolute; z-index: -1; left: 50%; bottom: calc(var(--space-4) + 18px); width: min(68%, 360px); aspect-ratio: 2; translate: -50% 0; border-radius: 50% 50% 0 0 / 100% 100% 0 0; background: var(--spot-2); }
+  .top__pip :global(.stage) { height: 250px; }
 
-  .proj-top > *, .proj-body > * { min-width: 0; }
-  .proj-fig { --lift: 12px; --dot: 7px; margin: 0; min-width: 0; }
-  .proj-fig:hover, .proj-fig:focus-within { translate: none; }
-  .proj-fig:hover::after, .proj-fig:focus-within::after { translate: var(--lift) var(--lift); }
-  .proj-media { --r: calc(var(--radius-lg) - var(--stroke)); width: 100%; aspect-ratio: 1200 / 630; min-height: 0; border: 0; border-radius: var(--r) var(--r) 0 0; }
-  .proj-media.spotlight__media--desk { aspect-ratio: auto; min-height: 360px; }
-  .proj-media.is-playing { aspect-ratio: auto; min-height: min(70vh, 560px); }
-  .proj-placeholder__path { color: var(--ink-faint); }
-  /* Pip's own page: the real Pip, walking about on a disc of his ink */
-  .proj-pip { position: relative; overflow: hidden; padding: var(--space-8) var(--space-5) var(--space-4); border-radius: calc(var(--radius-lg) - var(--stroke)) calc(var(--radius-lg) - var(--stroke)) 0 0; isolation: isolate; }
-  .proj-pip::before { content: ""; position: absolute; z-index: -1; left: 50%; top: 52%; width: min(70%, 330px); aspect-ratio: 1; translate: -50% -50%; border-radius: 50%; background: var(--spot-2); }
-  .proj-pip :global(.stage) { height: 230px; }
-  .proj-caption {
-    display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-1) var(--space-4);
-    padding: var(--space-3) var(--space-4); border-top: var(--rule);
-    font: 500 var(--text-2xs) / 1.4 var(--font-mono); letter-spacing: var(--tracking-mono); text-transform: uppercase; color: var(--ink-soft);
+  /* The facts, in a ruled strip across the page */
+  .spec { display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; margin: 0; border-block: var(--rule); }
+  .spec:has(> :nth-child(5)) { grid-template-columns: repeat(2, minmax(0, 1fr)); }  /* with stars to show */
+  .spec > div { padding-block: var(--space-4); min-width: 0; }
+  .spec > div:not(.spec__made, :last-child) { padding-right: var(--space-3); }
+  .spec__made { grid-column: 1 / -1; contain: inline-size; border-bottom: var(--rule-soft); }  /* it fills the row, but doesn't get a say in the columns under it */
+  .spec dd { margin: var(--space-2) 0 0; font-weight: 600; overflow-wrap: anywhere; }
+  .spec__when::first-letter { text-transform: uppercase; }  /* "last month" */
+  .spec__more { display: block; font-size: var(--text-sm); font-weight: 400; color: var(--ink-soft); }
+  .spec__bar { display: flex; height: 12px; margin-top: var(--space-3); border: var(--rule); border-radius: var(--radius-full); overflow: hidden; }
+  .spec__bar i { min-width: 5px; }
+  .spec__bar i + i { border-left: var(--rule); }
+  .spec__shares { display: flex; flex-wrap: wrap; gap: 2px var(--space-4); margin-top: var(--space-2); font: 500 var(--text-xs) / 1.6 var(--font-mono); color: var(--ink-soft); }
+  .spec__shares .bean { margin-right: 8px; }
+  @media (min-width: 860px) {
+    .spec { grid-template-columns: minmax(0, 2.6fr) repeat(auto-fit, minmax(130px, 1fr)); justify-content: normal; }
+    .spec__made { grid-column: auto; padding-right: var(--space-4); border-bottom: 0; }
+    .spec > div + div { padding-left: var(--space-5); border-left: var(--rule-soft); }
   }
-  .proj-caption a { text-decoration-thickness: 1.5px; }
 
-  .proj-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-6); align-items: start; padding-top: var(--space-9); }
-  @media (min-width: 940px) {
-    .proj-body { grid-template-columns: minmax(0, 1fr) 330px; }
-    .proj-aside { order: 2; position: sticky; top: calc(var(--header-h) + 20px); max-height: calc(100vh - var(--header-h) - 40px); overflow-y: auto; scrollbar-width: thin; }
+  .shots { padding-top: var(--space-8); display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: var(--space-6); align-items: start; }
+  .shots figure { display: grid; gap: var(--space-4); margin: 0; }
+  .shots figure :global(img) { width: 100%; height: auto; border: var(--rule); border-radius: var(--radius-sm); }
+  .shots .hand { --rot: -1deg; justify-self: start; color: var(--ink); text-wrap: balance; }
+  @media (min-width: 860px) {
+    .shots figure:only-child { grid-template-columns: minmax(0, 2.2fr) minmax(0, 1fr); gap: var(--space-6); align-items: end; }
+    .shots figure:only-child .hand { font-size: 2rem; }
   }
-  .proj-aside { display: grid; gap: var(--space-4); min-width: 0; }
-  .proj-panel { display: grid; gap: var(--space-3); padding: var(--space-4) var(--space-4) var(--space-5); min-width: 0; border-radius: var(--radius); }
-  .proj-panel__title { font: 500 var(--text-2xs) / 1 var(--font-mono); letter-spacing: var(--tracking-mono); text-transform: uppercase; color: var(--ink-soft); }
-  .proj-spec { display: grid; grid-template-columns: 1fr 1fr; gap: 0 var(--space-4); margin: 0; }
-  .proj-spec div { padding: 8px 0; border-bottom: var(--rule-soft); min-width: 0; }
-  .proj-spec div:nth-last-child(-n + 2) { border-bottom: 0; }
-  .proj-spec dt { font: 500 10px / 1.3 var(--font-mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-faint); }
-  .proj-spec dd { margin: 2px 0 0; font: 600 var(--text-sm) / 1.3 var(--font-sans); overflow-wrap: anywhere; }
 
-  .proj-bar { display: flex; height: 14px; border: var(--rule); border-radius: var(--radius-full); overflow: hidden; }
-  .proj-bar span { width: var(--w); background: var(--c); }
-  .proj-bar span + span { border-left: var(--rule); }
-  .proj-materials { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font: 500 var(--text-xs) / 1.4 var(--font-mono); color: var(--ink-soft); }
-  .proj-materials li { display: flex; align-items: center; gap: var(--space-2); }
-  .proj-materials i { width: 13px; height: 9px; border-radius: 60% 40% 55% 45% / 55% 50% 50% 45%; rotate: -14deg; background: var(--c); box-shadow: 0 0 0 1.5px var(--ink); }
-  .proj-materials span { margin-left: auto; color: var(--ink-faint); }
+  .does { list-style: none; margin: 0; padding: 0; }
+  .does li { display: grid; gap: var(--space-2) var(--space-6); padding-block: var(--space-5); border-top: var(--rule-soft); }
+  .does li:first-child { border-top: 0; padding-top: 0; }
+  .does h3 { display: flex; align-items: baseline; gap: var(--space-3); }
+  .does h3::before { content: ""; flex: none; width: 17px; height: 12px; rotate: -14deg; background: var(--spot); border-radius: var(--radius-bean); box-shadow: var(--keyline); }
+  .does p { max-width: 62ch; font-size: var(--text-lg); color: var(--ink-soft); }
+  @media (min-width: 860px) { .does li { grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); align-items: baseline; } }
 
-  .proj-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); font: 400 var(--text-xs) / 1.45 var(--font-mono); color: var(--ink-faint); }
-  .proj-list li { display: grid; grid-template-columns: auto 1fr; gap: 2px var(--space-2); }
-  .proj-list a { text-decoration-thickness: 1.5px; color: var(--ink); }
-  .proj-list code { color: inherit; background: none; padding: 0; font-size: 1em; }
-  .proj-list__msg { color: var(--ink-soft); overflow-wrap: anywhere; }
-  .proj-list :global(time) { grid-column: 2; }
-  .proj-more { font: 500 var(--text-xs) / 1.4 var(--font-mono); justify-self: start; }
+  .art { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-6); align-items: end; }
+  @media (min-width: 900px) { .art { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); } }
 
-  /* The README: a lighter sheet tucked into the catalogue, with its file name along the top. */
-  .proj-readme { min-width: 0; overflow: hidden; }
-  .proj-readme__bar {
-    display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-2) var(--space-4);
-    padding: var(--space-3) var(--space-5); border-bottom: var(--rule); background: var(--paper-2);
-    font: 500 var(--text-xs) / 1.4 var(--font-mono);
-  }
-  .proj-readme__bar h2 { font: inherit; letter-spacing: 0.02em; }
-  .proj-readme__body { padding: var(--space-5); }
-  @media (min-width: 640px) { .proj-readme__body { padding: var(--space-6) var(--space-7) var(--space-7); } }
+  .lately { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-7) var(--space-8); align-items: start; }
+  @media (min-width: 860px) { .lately:has(> div + div) { grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr); } }
+  .ledger { list-style: none; margin: 0; padding: 0; }
+  .ledger li { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-4); padding-block: var(--space-3); border-bottom: var(--rule-soft); }
+  .ledger a { overflow-wrap: anywhere; }
+  .ledger :global(time) { flex: none; font: 500 var(--text-xs) / 1.6 var(--font-mono); color: var(--ink-faint); }
+  .lately h3 { padding-bottom: var(--space-2); border-bottom: var(--rule); }
 
-  .proj-ascii, .proj-does, .proj-how, .proj-draft { padding-top: var(--space-9); }
-  .proj-draft__box { display: grid; gap: var(--space-3); justify-items: start; padding: var(--space-5); color: var(--ink-soft); max-width: 60ch; }
-  .does-grid { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-4); grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); }
-  .does-card { display: grid; gap: var(--space-2); align-content: start; padding: var(--space-5); }
-  /* each card's number, in spot ink keyed in black */
-  .does-card::before {
-    content: var(--n); margin-bottom: var(--space-2);
-    font: italic 800 2.75rem / 0.9 var(--font-display); letter-spacing: var(--tracking-tight);
-    color: var(--spot); -webkit-text-stroke: 3px var(--ink); paint-order: stroke fill;
-  }
-  .does-card h3, .how__card h3 { font: 700 var(--text-xl) / 1.2 var(--font-sans); letter-spacing: -0.015em; }
-  .does-card p, .how__card p { margin: 0; color: var(--ink-soft); }
-
-  .how { --rail: 44px; list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-5); position: relative; max-width: 820px; }
-  .how::before {
-    content: ""; position: absolute; left: calc(var(--rail) / 2 - 1.5px); top: 22px; bottom: 22px; width: 0;
-    border-left: 3px dotted var(--ink);
-    transform-origin: 50% 0;
-  }
-  .how__step { position: relative; display: grid; grid-template-columns: var(--rail) minmax(0, 1fr); gap: var(--space-4); align-items: start; }
-  .how__dot {
-    position: relative; z-index: 1; display: grid; place-items: center; width: var(--rail); height: var(--rail);
-    font: 800 var(--text-lg) / 1 var(--font-display); color: var(--ink); background: var(--spot);
-    border: var(--rule); border-radius: 50%;
-  }
-  .how__card { display: grid; gap: var(--space-2); padding: var(--space-5); }
-  .how__note { rotate: -2deg; justify-self: end; }
-  @media (prefers-reduced-motion: no-preference) {
-    @supports (animation-timeline: view()) {
-      /* The dotted rail is drawn down the page as you scroll through the steps. */
-      .how::before { animation: rail-draw linear both; animation-timeline: var(--view, view()); animation-range: entry 15% cover 60%; }
-      .how__step.is-in .how__dot { animation: dot-pop 0.5s var(--ease-bounce) calc(var(--in-delay, 0s) + 0.15s) backwards; }
-    }
-  }
-  @keyframes rail-draw { from { transform: scaleY(0); } }
-  @keyframes dot-pop { from { scale: 0; } }
-
-  .proj-pager { display: flex; justify-content: space-between; gap: var(--space-3); flex-wrap: wrap; padding-top: var(--space-8); }
+  .pager { display: grid; gap: var(--space-5) var(--space-6); }
+  @media (min-width: 760px) { .pager { grid-template-columns: repeat(2, minmax(0, 1fr)); } .pager a:last-child { text-align: right; } }
+  .pager a { display: grid; align-content: start; gap: var(--space-2); padding: var(--space-5); text-decoration: none; }
+  .pager a:hover { background: none; }
+  .pager__title { font: 900 var(--text-title) / 1 var(--font-display); letter-spacing: var(--tracking-tight); }
+  .pager a > span:last-child { color: var(--ink-soft); text-wrap: balance; }
 </style>
